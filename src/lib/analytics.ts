@@ -241,6 +241,42 @@ async function flush(): Promise<void> {
   }
 }
 
+/*
+ * Context: a few properties this device carries on every event it records,
+ * such as which side of an experiment it is on (the first-visit guide's
+ * `guide_arm`). Set once where it is decided; every later event, on any page,
+ * carries it, so no other page has to know the experiment exists. Kept in
+ * localStorage so a reload on the cart page still carries it. Same rules as
+ * any props: scalars only, the blocked keys refused, strings capped.
+ */
+const CONTEXT_KEY = 'lasoul-analytics-context';
+
+function readContext(): EventProps {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(CONTEXT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitize(parsed as EventProps) : {};
+  } catch {
+    return {};
+  }
+}
+
+let context: EventProps = readContext();
+
+/**
+ * Add (or, with `null`, clear) properties carried on every later event.
+ * A caller's own props win over the context's on a clash.
+ */
+export function setAnalyticsContext(props: EventProps): void {
+  const next: EventProps = { ...context };
+  for (const [key, value] of Object.entries(sanitize(props))) {
+    if (value === null) delete next[key];
+    else next[key] = value;
+  }
+  context = next;
+  try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(context)); } catch { /* storage blocked: this visit still carries it */ }
+}
+
 /**
  * Record one product event. Non-blocking and failure-tolerant by design.
  *
@@ -251,7 +287,7 @@ async function flush(): Promise<void> {
 export function track(event: AnalyticsEvent, props: EventProps = {}): void {
   if (!enabled || typeof window === 'undefined' || TV_PATH.test(window.location.pathname)) return;
 
-  buffer = cap([...buffer, { event, props: sanitize(props), at: new Date().toISOString(), venue: currentVenueSlug() }]);
+  buffer = cap([...buffer, { event, props: sanitize({ ...context, ...props }), at: new Date().toISOString(), venue: currentVenueSlug() }]);
 
   if (buffer.length >= MAX_BUFFER) {
     void flush();
@@ -292,6 +328,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 /** Test seam: reset module state between cases. */
 export function __resetAnalyticsForTests(): void {
   buffer = [];
+  context = {};
   if (timer) { clearTimeout(timer); timer = null; }
   enabled = true;
 }
