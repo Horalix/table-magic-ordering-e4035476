@@ -508,6 +508,27 @@ const translations: Record<string, Record<Locale, string>> = {
   // ---- The TV menu board at the entrance (/tv)
   'tv_scan_full_menu': { en: 'Scan for the full menu', bs: 'Skenirajte za cijeli meni', ar: 'امسح الرمز لتصفّح القائمة كاملة' },
   'tv_full_screen': { en: 'Full screen', bs: 'Cijeli ekran', ar: 'ملء الشاشة' },
+  // ---- First-visit guide (src/components/guest/FirstVisitGuide.tsx): you can order from your phone.
+  // {add}, {send}, {bill} and {call} are filled with the app's own button labels, so the guide names them exactly.
+  'guide_dialog_label': { en: 'How ordering works', bs: 'Kako funkcioniše naručivanje', ar: 'كيف يعمل الطلب' },
+  'guide_how_to_order': { en: 'How to order', bs: 'Kako naručiti', ar: 'طريقة الطلب' },
+  'guide_step_of': { en: 'Step {n} of {total}', bs: 'Korak {n} od {total}', ar: 'الخطوة {n} من {total}' },
+  'guide_skip': { en: 'Skip', bs: 'Preskoči', ar: 'تخطي' },
+  'guide_next': { en: 'Next', bs: 'Dalje', ar: 'التالي' },
+  'guide_back': { en: 'Back', bs: 'Nazad', ar: 'رجوع' },
+  'guide_start': { en: 'Start ordering', bs: 'Počnite naručivati', ar: 'ابدأ الطلب' },
+  'guide_step1_title': { en: 'Order from your phone', bs: 'Naručite s telefona', ar: 'اطلب من هاتفك' },
+  'guide_step1_body': { en: 'Tap {add} on anything you like, whenever you like.', bs: 'Dodirnite {add} uz sve što želite, kad god želite.', ar: 'اضغط «{add}» على ما يعجبك، متى شئت.' },
+  'guide_step2_title': { en: 'Straight to the kitchen', bs: 'Pravo u kuhinju', ar: 'مباشرةً إلى المطبخ' },
+  'guide_step2_body': { en: 'Tap {send}. The kitchen starts, and your waiter brings it.', bs: 'Dodirnite {send}. Kuhinja počinje, a konobar vam donosi.', ar: 'اضغط «{send}»، فيبدأ المطبخ ويُحضره النادل إليك.' },
+  'guide_step3_title': { en: 'Pay at the table', bs: 'Plaćate za stolom', ar: 'الدفع على الطاولة' },
+  'guide_step3_body': { en: 'When you are done, tap {bill} and pay by card or cash.', bs: 'Kad završite, dodirnite {bill} i platite karticom ili gotovinom.', ar: 'عند الانتهاء اضغط «{bill}» وادفع بالبطاقة أو نقدًا.' },
+  'guide_step3_card_title': { en: 'Pay by card on your phone', bs: 'Platite karticom na telefonu', ar: 'ادفع بالبطاقة من هاتفك' },
+  'guide_step3_card_body': { en: 'You pay by card on your phone when you send your order.', bs: 'Plaćate karticom na telefonu kad pošaljete narudžbu.', ar: 'تدفع بالبطاقة من هاتفك عند إرسال طلبك.' },
+  'guide_waiter_note': { en: 'Anything else? “{call}” is always at the top.', bs: 'Treba li vam još nešto? Dugme „{call}“ je uvijek na vrhu.', ar: 'تحتاج شيئًا آخر؟ زر «{call}» دائمًا في الأعلى.' },
+  'guide_kitchen': { en: 'Kitchen', bs: 'Kuhinja', ar: 'المطبخ' },
+  'guide_cash': { en: 'Cash', bs: 'Gotovina', ar: 'نقدًا' },
+  'guide_card': { en: 'Card', bs: 'Kartica', ar: 'بطاقة' },
 };
 
 /** Read-only view of the table, for the completeness tests. */
