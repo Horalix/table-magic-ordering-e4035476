@@ -42,6 +42,9 @@ const FirstVisitGuide = ({ open, payAtTable, onDone }: FirstVisitGuideProps) => 
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const primaryRef = useRef<HTMLButtonElement>(null);
+  // Radix gives focus back only to a Dialog.Trigger, and the guide has none (it
+  // opens by itself, or from "How to order"): it is given back here instead.
+  const returnTo = useRef<HTMLElement | null>(null);
   const clock = useClock(reduce, step);
 
   useEffect(() => { if (open) setStep(0); }, [open]);
@@ -88,7 +91,16 @@ const FirstVisitGuide = ({ open, payAtTable, onDone }: FirstVisitGuideProps) => 
           dir={rtl ? 'rtl' : 'ltr'}
           lang={locale}
           onKeyDown={onKeyDown}
-          onOpenAutoFocus={(e) => { e.preventDefault(); primaryRef.current?.focus(); }}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            const was = document.activeElement;
+            returnTo.current = was instanceof HTMLElement && was !== document.body ? was : null;
+            primaryRef.current?.focus();
+          }}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (returnTo.current?.isConnected) returnTo.current.focus();
+          }}
           // A stray tap on the dimmed menu does nothing; Skip is one tap away.
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
@@ -116,7 +128,7 @@ const FirstVisitGuide = ({ open, payAtTable, onDone }: FirstVisitGuideProps) => 
                     aria-pressed={locale === l}
                     aria-label={localeLabels[l]}
                     onClick={() => setLocale(l)}
-                    className={`min-h-[40px] min-w-[44px] rounded-full px-3 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`min-h-[44px] min-w-[44px] rounded-full px-3 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       locale === l ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -184,7 +196,7 @@ const FirstVisitGuide = ({ open, payAtTable, onDone }: FirstVisitGuideProps) => 
                   onClick={() => go(i)}
                   aria-label={t('guide_step_of', { n: i + 1, total: STEPS })}
                   aria-current={i === step ? 'step' : undefined}
-                  className="flex h-8 min-w-[28px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
+                  className="flex h-11 min-w-[44px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
                 >
                   <span className={`block h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none ${i === step ? 'w-6 bg-primary' : 'w-1.5 bg-border'}`} />
                 </button>

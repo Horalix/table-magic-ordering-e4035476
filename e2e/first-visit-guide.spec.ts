@@ -141,3 +141,41 @@ test.describe('the other side of the test, and where it never opens', () => {
     await expect(howToOrder(page)).toHaveCount(0);
   });
 });
+
+test.describe('manners', () => {
+  test('closing the guide gives focus back to where it was', async ({ page }) => {
+    await pinRandom(page, 0.9); // hold side: opened by hand, from the button
+    await seedSession(page);
+    await page.goto('/menu/lasoul/?table=7');
+    const button = howToOrder(page);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(guide(page)).toBeVisible();
+    await guide(page).getByRole('button', { name: 'Skip' }).click();
+    await expect(guide(page)).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test('it waits for the language menu instead of opening on top of it', async ({ page }) => {
+    await pinRandom(page, 0.1);
+    await seedSession(page);
+    await page.goto('/menu/lasoul/?table=7');
+    await page.getByRole('button', { name: /^Change language/ }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.waitForTimeout(1500); // well past the 0.7 s it usually takes
+    await expect(guide(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(guide(page)).toBeVisible({ timeout: 5_000 });
+  });
+
+  test('every control in it is at least 44 px', async ({ page }) => {
+    await pinRandom(page, 0.1);
+    await seedSession(page);
+    await page.goto('/menu/lasoul/?table=7');
+    await expect(guide(page)).toBeVisible();
+    const small = await guide(page).getByRole('button').evaluateAll((els) =>
+      els.map((e) => { const r = e.getBoundingClientRect(); return { n: e.textContent || e.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height) }; })
+        .filter((b) => b.w < 44 || b.h < 44));
+    expect(small).toEqual([]);
+  });
+});

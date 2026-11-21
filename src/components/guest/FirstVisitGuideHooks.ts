@@ -14,6 +14,9 @@ import {
 
 /** Long enough for the menu to paint and be seen first; short enough to come before a guest starts scrolling. */
 const OPEN_AFTER_MS = 700;
+/** Something the guest opened in that moment (the language menu, a dish) is never covered: wait for it, then give up. */
+const WAIT_FOR_OPEN_MS = 10_000;
+const BUSY = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
 
 /**
  * Gives this phone its side of the test and counts the visit, as soon as the
@@ -65,11 +68,19 @@ export function useFirstVisitGuide({
 
   useEffect(() => {
     if (!eligible || autoTried.current) return;
-    const timer = setTimeout(() => {
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const attempt = () => {
+      if (document.querySelector(BUSY)) {
+        if (Date.now() - started < WAIT_FOR_OPEN_MS) timer = setTimeout(attempt, 400);
+        else autoTried.current = true;
+        return;
+      }
       autoTried.current = true;
       setMounted(true);
       setOpen(true);
-    }, OPEN_AFTER_MS);
+    };
+    timer = setTimeout(attempt, OPEN_AFTER_MS);
     return () => clearTimeout(timer);
   }, [eligible]);
 
