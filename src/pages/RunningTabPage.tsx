@@ -224,6 +224,13 @@ const RunningTabPage = () => {
             )}
           </motion.section>
 
+          {/* Post-meal suggestion. Only once a main was served a while ago and
+              only while the guest has not asked for the bill — offering coffee
+              to someone who is trying to leave is the definition of pushy.
+              Straight under the total: by then the order card below only says
+              "served", and the question of the moment is dessert or coffee. */}
+          {afterMeal && !billRequested && <CartSuggestion placement="after_meal" />}
+
           {activeOrder && (
             <motion.section variants={fadeUp} initial="hidden" animate="show" className={`${panel} mx-4 mt-3 p-4`}>
               <div className="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
@@ -250,10 +257,6 @@ const RunningTabPage = () => {
             </motion.section>
           )}
 
-          {/* Post-meal suggestion. Only once food has actually been served and
-              only while the guest has not asked for the bill — offering coffee
-              to someone who is trying to leave is the definition of pushy. */}
-          {afterMeal && !billRequested && <CartSuggestion placement="after_meal" />}
           {/* While the food is coming: a drink for a table that ordered none.
               The server shows nothing once the table has a drink. */}
           {!afterMeal && !billRequested && <CartSuggestion placement="tab" />}

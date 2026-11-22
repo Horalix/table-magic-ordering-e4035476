@@ -176,6 +176,6 @@ describe('the headline says why the card is there', () => {
 
   it('offers something while the table waits on the running tab', () => {
     expect(headlineKeyFor('tab', 'add_on')).toBe('reco_while_you_wait');
-    expect(headlineKeyFor('after_meal', 'after_meal')).toBe('anything_else');
+    expect(headlineKeyFor('after_meal', 'after_meal')).toBe('reco_to_finish');
   });
 });

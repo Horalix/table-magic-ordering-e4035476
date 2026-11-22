@@ -290,7 +290,8 @@ export const useDismissedSuggestions = create<DismissedState>()(persist((set) =>
 export const headlineKeyFor = (placement: Placement, type?: RecommendationType, quantity = 1): string => {
   if (quantity > 1) return 'reco_for_the_table';
   if (placement === 'tab') return 'reco_while_you_wait';
-  if (placement === 'after_meal') return 'anything_else';
+  // After the meal the question is dessert or coffee, not "anything else?".
+  if (placement === 'after_meal') return 'reco_to_finish';
   if (type === 'upgrade_to') return 'goes_well_with';
   if (placement === 'cart') return 'complete_your_order';
   return 'goes_well_with';

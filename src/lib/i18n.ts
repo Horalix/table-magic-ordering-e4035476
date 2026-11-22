@@ -401,6 +401,7 @@ const translations: Record<string, Record<Locale, string>> = {
   'reco_just_one': { en: 'Just one', bs: 'Samo jedno', ar: 'واحد فقط' },
   // Only when the dish is among the most ordered at this time of day (three paid orders at least).
   'reco_popular_now': { en: 'Popular at this time of day', bs: 'Rado se naručuje u ovo doba dana', ar: 'يُطلب كثيرًا في هذا الوقت من اليوم' },
+  'reco_to_finish': { en: 'Something to finish with?', bs: 'Nešto za kraj?', ar: 'هل ترغبون بشيء في الختام؟' },
 
   // ---- Cart controls (screen-reader labels)
   'remove': { en: 'Remove', bs: 'Ukloni', ar: 'إزالة' },
