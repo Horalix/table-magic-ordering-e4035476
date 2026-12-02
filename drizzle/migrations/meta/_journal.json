@@ -127,6 +127,13 @@
       "when": 1796175088582,
       "tag": "0017_restrict_affinity_prep_stats_to_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796215091718,
+      "tag": "0018_apply_verified_hide_dish_costs_runner",
+      "breakpoints": true
     }
   ]
 }
