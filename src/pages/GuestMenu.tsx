@@ -43,6 +43,7 @@ import OrderingPausedNotice from '@/components/guest/OrderingPausedNotice';
 import { FirstVisitGuideHost, HowToOrderButton } from '@/components/guest/FirstVisitGuideHost';
 import { useFirstVisitGuide, useGuideVisit } from '@/components/guest/FirstVisitGuideHooks';
 import type { Database } from '@/integrations/supabase/types';
+import { GUEST_MENU_ITEM_COLUMNS } from '@/lib/guest-menu-columns';
 
 type CategoryRow = Database['public']['Tables']['categories']['Row'];
 type SubcategoryRow = Database['public']['Tables']['subcategories']['Row'];
@@ -209,7 +210,7 @@ const GuestMenu = () => {
   // "You can order from your phone": once, for a seated guest, never on top of a dish or a dialog.
   const guide = useFirstVisitGuide({ state: guideState, seated, menuOnly, blocked: !!sheetItem || confirmLeave });
   const openById = useCallback(async (id: string) => {
-    const { data } = await supabase.from('menu_items').select('*').eq('id', id).maybeSingle();
+    const { data } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).eq('id', id).maybeSingle();
     if (!data) return;
     rememberPrices([data]);
     setSheetItem(data);

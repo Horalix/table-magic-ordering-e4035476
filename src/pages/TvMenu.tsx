@@ -44,6 +44,7 @@ import { absoluteUrl } from '@/lib/seo/site-url';
 import { boardLocale, buildSlides, keepShortWords, oneLine, slideSeconds, type TvSlide } from '@/lib/tv-board';
 import { VENUES, menuPath } from '@/lib/venues';
 import { useWakeLock } from '@/lib/wake-lock';
+import { GUEST_MENU_ITEM_COLUMNS } from '@/lib/guest-menu-columns';
 import type { Database } from '@/integrations/supabase/types';
 
 type CategoryRow = Database['public']['Tables']['categories']['Row'];
@@ -126,7 +127,7 @@ async function fetchBoardMenu(): Promise<BoardMenu> {
   const [categories, sections, items] = await Promise.all([
     supabase.from('categories').select('*').order('sort_order'),
     supabase.from('subcategories').select('*').order('sort_order'),
-    supabase.from('menu_items').select('*').order('sort_order'),
+    supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).order('sort_order'),
   ]);
   if (categories.error) throw categories.error;
   if (sections.error) throw sections.error;

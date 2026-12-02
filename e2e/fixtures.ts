@@ -90,6 +90,29 @@ export const defaultState = (): StubState => ({
 });
 
 
+/** The columns a guest names, outside any embedded resource. */
+function topLevelColumns(select: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of select) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (ch === ',' && depth === 0) { out.push(current.trim()); current = ''; continue; }
+    if (depth === 0 && ch !== ')') current += ch;
+  }
+  out.push(current.trim());
+  return out.filter(Boolean);
+}
+
+/** Why PostgREST would refuse this guest read of menu_items, or null (src/lib/guest-menu-columns.ts). */
+export function guestMenuReadRefused(select: string | null): string | null {
+  const columns = topLevelColumns(select ?? '*');
+  if (columns.includes('*')) return 'permission denied for table menu_items';
+  const hidden = columns.map((c) => c.split(':').pop()!.split('::')[0].trim()).find((c) => c === 'food_cost' || c === 'margin_score');
+  return hidden ? `permission denied for column ${hidden} of table menu_items` : null;
+}
+
 function jsonRoute(route: Route, body: unknown, status = 200) {
   return route.fulfill({
     status,
@@ -216,7 +239,14 @@ export async function installSupabaseStubs(page: Page, state: StubState) {
   });
   await page.route('**/rest/v1/subcategories**', (route) =>
     jsonRoute(route, [{ id: 'sub-burgers', category_id: 'cat-food', name: 'Burgers', name_bs: 'Burgeri', sort_order: 1 }]));
-  await page.route('**/rest/v1/menu_items**', (route) => jsonRoute(route, state.menuItems));
+  // Guests hold SELECT on every column but the costs
+  // (20261202100000_hide_dish_costs.sql): `*` or a cost column is refused, as
+  // PostgREST refuses it, so a guest screen that asks for either fails here.
+  await page.route('**/rest/v1/menu_items**', (route) => {
+    const refused = guestMenuReadRefused(new URL(route.request().url()).searchParams.get('select'));
+    if (refused) return jsonRoute(route, { code: '42501', message: refused, details: null, hint: null }, 401);
+    return jsonRoute(route, state.menuItems);
+  });
   await page.route('**/rest/v1/restaurant_settings**', (route) => jsonRoute(route, null));
 
   // The card-start Edge Function. Never reaches Monri.

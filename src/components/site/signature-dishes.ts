@@ -4,6 +4,7 @@ import { isNew } from '@/lib/promotions';
 import type { MenuItemRow } from '@/lib/promotions-api';
 import { sectionSlug } from '@/lib/menu-sections';
 import { menuCategoryPath } from '@/lib/venues';
+import { GUEST_MENU_ITEM_COLUMNS } from '@/lib/guest-menu-columns';
 import { CURATED_SIGNATURES, type SignatureDish, type SiteCategory } from './signature-list';
 
 export { CURATED_SIGNATURES, type SignatureDish, type SiteCategory } from './signature-list';
@@ -65,7 +66,7 @@ export function useSignatureDishes(): SignatureDish[] {
       const { supabase } = await import('@/integrations/supabase/client');
       const { data: rows, error } = await supabase
         .from('menu_items')
-        .select('*, subcategories(name, categories(name))')
+        .select(`${GUEST_MENU_ITEM_COLUMNS}, subcategories(name, categories(name))` as const)
         .or('featured_rank.not.is.null,merchandising_tags.cs.{new}')
         .order('sort_order');
       // A database without the promotion columns answers with an error:

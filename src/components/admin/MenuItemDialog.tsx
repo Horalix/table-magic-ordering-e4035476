@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import SmartImage from '@/components/ui/SmartImage';
 import { ChefHat, CupSoda, ImagePlus, Loader2, Upload, X } from 'lucide-react';
 import ComboBuilder from '@/components/admin/ComboBuilder';
-import { fetchCombos, type MenuItemRow } from '@/lib/promotions-api';
+import { fetchCombos, type AdminMenuItemRow, type MenuItemRow } from '@/lib/promotions-api';
 import { SALE_LABELS, SALE_LABEL_NAMES } from '@/lib/promotions';
 import {
   defaultNewUntil, emptySale, saleColumns, saleDraftFromRow, saleEndPresets, salePreview, slotsFromCombo,
@@ -29,7 +29,7 @@ interface Props {
   /** Provided when adding a new item. */
   subcategoryId?: string | null;
   /** Provided when editing an existing item. */
-  item?: MenuItemRow | null;
+  item?: AdminMenuItemRow | null;
   onSaved: () => void;
   /** Open with the Combo section switched on (Promotions → New combo). */
   startAsCombo?: boolean;
