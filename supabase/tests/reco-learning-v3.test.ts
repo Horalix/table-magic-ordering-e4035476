@@ -555,6 +555,6 @@ describe('the ledger records what the engine was asked about', () => {
     const { rows } = await db.query<{ cart_value: string; policy_version: string }>(
       `SELECT cart_value, policy_version FROM public.recommendation_decisions WHERE id = $1`, [decisionId]);
     expect(Number(rows[0].cart_value)).toBe(24);
-    expect(rows[0].policy_version).toBe('v3-profit');
+    expect(rows[0].policy_version).toBe('v3-earn');
   });
 });

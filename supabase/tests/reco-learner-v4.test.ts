@@ -138,7 +138,7 @@ describe('v3 stays the default; v4 is a switch', () => {
                public.reco_learner_for('00000000-0000-4000-8000-0000000000ff') AS none,
                (SELECT column_default FROM information_schema.columns
                  WHERE table_name = 'restaurant_settings' AND column_name = 'reco_learner') AS def`);
-      expect(rows[0]).toMatchObject({ l: 'v3', v: 'v3-profit', none: 'v3' });
+      expect(rows[0]).toMatchObject({ l: 'v3', v: 'v3-earn', none: 'v3' });
       expect(rows[0].def).toContain("'v3'");
     } finally {
       await fresh.close();

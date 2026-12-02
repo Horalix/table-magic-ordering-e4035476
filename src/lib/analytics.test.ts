@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __analyticsInternals, __resetAnalyticsForTests, track } from '@/lib/analytics';
+import { __analyticsInternals, __resetAnalyticsForTests, setAnalyticsContext, track } from '@/lib/analytics';
 
 const { sanitize } = __analyticsInternals;
 
@@ -88,6 +88,25 @@ describe('analytics delivery', () => {
     expect((init.headers as Record<string, string>).apikey).toBe('eyJ.test.key');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer eyJ.test.key');
     expect(JSON.parse(String(init.body))._events[0].event).toBe('order_placed');
+  });
+
+  it('carries the device context on every later event, and lets a caller override or clear it', async () => {
+    const fetchMock = vi.fn(async () => ok());
+    vi.stubGlobal('fetch', fetchMock);
+
+    track('menu_viewed', { has_session: true });
+    setAnalyticsContext({ guide_arm: 'show', guide_visit: 1, guest_name: 'Amina' });
+    track('item_added', { item_id: 'x', guide_visit: 2 });
+    setAnalyticsContext({ guide_visit: null, guide_outcome: 'finished' });
+    track('order_placed', {});
+    await __analyticsInternals.flush();
+
+    const events = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))._events;
+    expect(events[0].props).toEqual({ has_session: true });
+    // The blocked key never enters the context; the caller's own value wins.
+    expect(events[1].props).toEqual({ guide_arm: 'show', guide_visit: 2, item_id: 'x' });
+    expect(events[2].props).toEqual({ guide_arm: 'show', guide_outcome: 'finished' });
+    expect(JSON.parse(localStorage.getItem('lasoul-analytics-context') ?? '{}')).toEqual({ guide_arm: 'show', guide_outcome: 'finished' });
   });
 
   it('puts a failed batch back and sends it with the next one', async () => {

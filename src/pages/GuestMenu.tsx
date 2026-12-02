@@ -40,6 +40,8 @@ import { VeraCourses, VeraMenuFooter, VeraMenuHero } from '@/components/vera/Ver
 import { VERA, pick } from '@/components/vera/copy';
 import ReserveLink from '@/components/site/ReserveLink';
 import OrderingPausedNotice from '@/components/guest/OrderingPausedNotice';
+import { FirstVisitGuideHost, HowToOrderButton } from '@/components/guest/FirstVisitGuideHost';
+import { useFirstVisitGuide, useGuideVisit } from '@/components/guest/FirstVisitGuideHooks';
 import type { Database } from '@/integrations/supabase/types';
 
 type CategoryRow = Database['public']['Tables']['categories']['Row'];
@@ -103,6 +105,9 @@ const GuestMenu = () => {
   // "Menu only" (Admin → Service): the menu and nothing else, seated or not.
   const menuOnly = useMenuOnly();
   const seated = hasSession && menuOnly !== true;
+  // The first-visit guide's 50/50 side for this phone, on every event from here
+  // on (menu_viewed below included). See components/guest/FirstVisitGuideRules.ts.
+  const guideState = useGuideVisit(hasSession);
 
   const { data: categories = [], isLoading: categoriesLoading, isError: categoriesFailed, refetch: refetchCategories } = useQuery({
     queryKey: ['categories'],
@@ -201,6 +206,8 @@ const GuestMenu = () => {
 
   // The dish sheet, opened from a promotion card or a combo in search.
   const [sheetItem, setSheetItem] = useState<MenuItemRow | null>(null);
+  // "You can order from your phone": once, for a seated guest, never on top of a dish or a dialog.
+  const guide = useFirstVisitGuide({ state: guideState, seated, menuOnly, blocked: !!sheetItem || confirmLeave });
   const openById = useCallback(async (id: string) => {
     const { data } = await supabase.from('menu_items').select('*').eq('id', id).maybeSingle();
     if (!data) return;
@@ -253,7 +260,11 @@ const GuestMenu = () => {
             )}
             <span className="block text-[10px] font-sans text-white tracking-[0.34em] uppercase font-semibold mt-2.5 ps-0.5 rtl:tracking-normal rtl:text-xs">{t('menu')}</span>
           </h1>
-          <LanguageSelector variant="hero" />
+          {/* "How to order" sits by the language: both are help for the guest, and the table row stays roomy. */}
+          <div className="flex shrink-0 items-center gap-2">
+            {seated && <HowToOrderButton guide={guide} />}
+            <LanguageSelector variant="hero" />
+          </div>
         </div>
 
         {/* The first question many guests have, answered before they ask it. */}
@@ -329,6 +340,7 @@ const GuestMenu = () => {
         )}
 
         {seated && <OrderingPausedNotice />}
+        {vera && <HowToOrderButton guide={guide} variant="light" />}
 
         <MenuSearch canOrder={seated} onOpenItem={(id) => { void openById(id); }} />
 
@@ -451,6 +463,8 @@ const GuestMenu = () => {
       </AnimatePresence>
 
       {seated && <CartBar />}
+
+      <FirstVisitGuideHost guide={guide} />
 
       <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
         <AlertDialogContent className="max-w-sm rounded-2xl">

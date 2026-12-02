@@ -167,6 +167,61 @@ Since `20261031120000_reco_quality.sql` (tested in
   `reco_clash.venue_id`; empty means both), so a rule for Vera Italia never
   changes La Soul.
 
+### Suggestions that earn (`20261121100000_reco_earn.sql`, policy `v3-earn`)
+
+On 21 November 2026 the live figures said the slot was spent on what tables
+order anyway: 2,621 suggestions seen, 11 paid; the dish page 3 paid in 1,849
+sightings (0.16%, 95% interval 0.05–0.43%) against the cart's 8 in 648 (1.2%,
+0.59–2.32%; Fisher p = 0.0015), mostly "→ Cappuccino" pairings that never
+converted while coffee follows 37–64% of mains. Five changes, all in the
+ranker's SQL ([measuring-upsell.md §16](measuring-upsell.md) has the
+statistics and the simulator result):
+
+- **A take is worth what it adds, not what it costs.** `reco_attach_rates`
+  (rebuilt with menu intelligence, last 56 days) holds, per restaurant,
+  daypart and kind of thing, the share of food visits that order it, the share
+  that order it later, and the average margin of what they order. A table that
+  would have ordered that kind of thing anyway swaps one dish for another and
+  adds only the difference in margin, so expected profit is p(taken) × (margin
+  − the margin displaced), where the displaced margin is the share of takes
+  that come from such tables (2 o / (1 + o); o = the share that orders it
+  anyway; such guests assumed to accept twice as readily) times what they
+  would have ordered (`reco_displaced_cm`; only the first portion of a "one
+  each" offer displaces anything). Coffee at breakfast, ordered by 4 tables in
+  5, keeps almost none of its margin; a dearer drink for a table that orders a
+  cola anyway keeps the difference; a dish nobody orders anyway keeps all of
+  it. The priors that say how likely a guest is to take it are not scaled.
+- **Failing house pairings give way within weeks.** With s paid in n seen,
+  the Jeffreys posterior Beta(s + ½, n − s + ½): when the chance the pair
+  converts at 4% or better is under 5%, the pair is **Weak** and its house
+  priority counts a quarter. 0 in 47 sightings, 1 in 96, 2 in 137; 1 in 8 and
+  1 in 12 are not. A pair never taken in 15 sightings whose dish fails the
+  same test from every *other* source (seven breakfasts "→ Cappuccino") is
+  Weak too; the pair's own sightings are never counted against itself. Soft
+  and reversible: it stays eligible, is re-judged every refresh and rises
+  again with takes. Retirement (the old rule) is unchanged. The admin's
+  Learning / Working / Strong / Weak / Retired column uses the same test.
+- **The dish page offers a true complement or nothing.** Something tables
+  order with the dish (co-purchase, or what tables taught), or a house
+  pairing that is not Weak. Filler with nothing behind it (a drink to
+  complete the basket) shows only where most tables would not have ordered it
+  anyway; with no record it always does, so a new restaurant behaves as
+  before. The moment otherwise goes to the cart. One dish view in seven
+  (stable per visit) skips the rule so the page keeps learning.
+- **After the meal it picks for the table.** A rule written for a dish or a
+  section applies only when the table had it; "any order → …" is the house's
+  default at half weight; the desserts and coffees this daypart's tables
+  choose (their share of their section now) join the shortlist. The card
+  sits directly under the total on the running tab, headed "Something to
+  finish with?" (`reco_to_finish`, en/bs/ar), instead of below the order
+  card, which by then only says "Served".
+- **Daypart.** Dessert after a main is 0% in the morning, 19% at lunch, 37%
+  in the evening, coffee 37–64%: the attach rates are per daypart, and the
+  after-meal daypart candidates follow what each daypart's tables choose,
+  without a rule per hour.
+
+Kept: v3, exploration (15), every guardrail, retirement, the v4 ranker (off).
+
 ### The learner: v3 (default) and v4 (opt-in)
 
 `restaurant_settings.reco_learner` chooses the ranker (`20261116130000_reco_learner_v4.sql`):

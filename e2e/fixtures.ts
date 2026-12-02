@@ -271,9 +271,22 @@ export async function seedSession(page: Page) {
  * Supabase project the build points at. Auto-instantiation makes "stubs are
  * installed" a property of the suite rather than of each spec's signature.
  */
-export const test = base.extend<{ state: StubState }>({
+export const test = base.extend<{ state: StubState; guideSeen: boolean }>({
+  /**
+   * The first-visit guide (src/components/guest/FirstVisitGuideRules.ts) has
+   * already been seen on this phone, so it never covers a page under test.
+   * Its own spec sets this to false.
+   */
+  guideSeen: [true, { option: true }],
   state: [
-    async ({ page }, use) => {
+    async ({ page, guideSeen }, use) => {
+      if (guideSeen) {
+        await page.addInitScript(() => {
+          if (!localStorage.getItem('lasoul-guide')) {
+            localStorage.setItem('lasoul-guide', JSON.stringify({ v: 1, arm: 'show', visits: 1, outcome: 'finished' }));
+          }
+        });
+      }
       const state = defaultState();
       await installSupabaseStubs(page, state);
       await use(state);
