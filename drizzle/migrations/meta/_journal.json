@@ -120,6 +120,13 @@
       "when": 1796174785536,
       "tag": "0016_apply_verified_reco_earn_runner",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796175088582,
+      "tag": "0017_restrict_affinity_prep_stats_to_staff",
+      "breakpoints": true
     }
   ]
 }
