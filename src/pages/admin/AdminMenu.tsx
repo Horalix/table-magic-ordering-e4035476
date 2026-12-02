@@ -33,7 +33,8 @@ import type { Database } from '@/integrations/supabase/types';
 
 type CategoryInsert = Database['public']['Tables']['categories']['Insert'];
 type SubcategoryInsert = Database['public']['Tables']['subcategories']['Insert'];
-type MenuItemRow = import('@/lib/promotions-api').MenuItemRow;
+// Signed in, the whole row: costs included (src/lib/guest-menu-columns.ts).
+type MenuItemRow = import('@/lib/promotions-api').AdminMenuItemRow;
 type AdminSubcategory = Database['public']['Tables']['subcategories']['Row'] & Binnable & { menu_items?: MenuItemRow[] | null };
 type AdminCategory = Database['public']['Tables']['categories']['Row'] & Binnable & { subcategories?: AdminSubcategory[] | null };
 

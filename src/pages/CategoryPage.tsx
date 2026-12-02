@@ -34,6 +34,7 @@ import {
 import type { Database } from '@/integrations/supabase/types';
 import { useVenue } from '@/hooks/useVenue';
 import { useMenuOnly } from '@/hooks/useMenuOnly';
+import { GUEST_MENU_ITEM_COLUMNS } from '@/lib/guest-menu-columns';
 // Vera Italia's courses have long Italian names; the tabs use their short ones.
 import { COURSES, VERA, courseTitle, dishMeta as veraDishMeta, pick } from '@/components/vera/copy';
 
@@ -76,7 +77,7 @@ const fetchSubcategories = async (categoryId: string) => {
 // and a guest who came for one dish concluded the restaurant had stopped
 // making it. Showing it greyed out answers the question instead.
 const fetchCategoryItems = async (subIds: string[]) => {
-  const { data, error } = await supabase.from('menu_items').select('*').in('subcategory_id', subIds).order('sort_order');
+  const { data, error } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).in('subcategory_id', subIds).order('sort_order');
   if (error) throw error;
   // Whatever adds one of these to the order adds it at this price.
   rememberPrices(data);

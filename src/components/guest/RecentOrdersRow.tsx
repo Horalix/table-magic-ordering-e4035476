@@ -13,6 +13,7 @@ import { haptic } from '@/lib/haptics';
 import { emitAdd } from '@/lib/cart-fx';
 import { PriceTag } from '@/components/guest/PriceTag';
 import { useComboMap } from '@/lib/promotions-api';
+import { GUEST_MENU_ITEM_COLUMNS } from '@/lib/guest-menu-columns';
 import { rememberPrices, saleView, unitPrice, type SaleFields } from '@/lib/promotions';
 
 interface LiveItem extends SaleFields {
@@ -64,10 +65,10 @@ const RecentOrdersRow = () => {
     queryKey: ['recent-items-live', recentIds.join(',')],
     queryFn: async (): Promise<LiveItem[]> => {
       if (recentIds.length === 0) return [];
-      // Every column, so a dish on sale is offered at its sale price.
+      // Every column a guest may read, so a dish on sale is offered at its sale price.
       const { data } = await supabase
         .from('menu_items')
-        .select('*')
+        .select(GUEST_MENU_ITEM_COLUMNS)
         .in('id', recentIds);
       rememberPrices(data);
       const order = new Map(recentIds.map((id, i) => [id, i]));

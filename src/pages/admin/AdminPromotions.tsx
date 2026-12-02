@@ -11,7 +11,8 @@ import { AdminPageHeader, AdminToolbar } from '@/components/admin/AdminPage';
 import { AdminCard, AdminCardHeader, EmptyState } from '@/components/admin/AdminCard';
 import { moneyKM, whole } from '@/components/admin/admin-format';
 import MenuItemDialog from '@/components/admin/MenuItemDialog';
-import { fetchCombos, type MenuItemRow } from '@/lib/promotions-api';
+// Signed in, the whole row: costs included (src/lib/guest-menu-columns.ts).
+import { fetchCombos, type AdminMenuItemRow as MenuItemRow } from '@/lib/promotions-api';
 import { NO_SALE } from '@/lib/admin-promotions';
 import {
   comboSavingRange, formatSarajevoWhen, isNew, salePrice, saleScheduled, sarajevoBusinessDay,

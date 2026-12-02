@@ -10,10 +10,13 @@ import {
   type ComboDef, type SaleFields,
 } from '@/lib/promotions';
 import type { Database } from '@/integrations/supabase/types';
+import { GUEST_MENU_ITEM_COLUMNS, type PrivateMenuItemColumn } from '@/lib/guest-menu-columns';
 
 // Promotion fields are absent until the pending migration is applied; so are
 // the bin's (20261105120000_menu_undo.sql, src/lib/menu-bin.ts).
-export type MenuItemRow = Database['public']['Tables']['menu_items']['Row'] & SaleFields & {
+// A dish as the menu shows it: without what it costs, which guests cannot
+// read (src/lib/guest-menu-columns.ts). Admin screens that edit costs add them.
+export type MenuItemRow = Omit<Database['public']['Tables']['menu_items']['Row'], PrivateMenuItemColumn> & SaleFields & {
   new_until?: string | null;
   featured_rank?: number | null;
   featured_note?: string | null;
@@ -22,6 +25,9 @@ export type MenuItemRow = Database['public']['Tables']['menu_items']['Row'] & Sa
   deleted_at?: string | null;
   available_before_delete?: boolean | null;
 };
+
+/** A dish as an admin reads it (signed in, the whole row): with its costs. */
+export type AdminMenuItemRow = MenuItemRow & Pick<Database['public']['Tables']['menu_items']['Row'], PrivateMenuItemColumn>;
 
 /**
  * Every combo with its parts and choices.
@@ -69,7 +75,7 @@ export function usePromotedItems() {
     queryFn: async (): Promise<MenuItemRow[]> => {
       const filters = ['featured_rank.not.is.null', 'sale_kind.not.is.null', 'merchandising_tags.cs.{new}'];
       if (comboIds.length > 0) filters.push(`id.in.(${comboIds.join(',')})`);
-      const { data, error } = await supabase.from('menu_items').select('*').or(filters.join(',')).order('sort_order');
+      const { data, error } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).or(filters.join(',')).order('sort_order');
       if (error) return [];
       rememberPrices(data);
       return data ?? [];
@@ -130,9 +136,9 @@ export function useCartLivePrices() {
   const { data: rows } = useQuery({
     queryKey: ['cart-live-prices', idsKey],
     queryFn: async () => {
-      // Every column: before 20261026100000 the sale columns do not exist, and
-      // naming them would turn a missing feature into a broken cart.
-      const { data, error } = await supabase.from('menu_items').select('*').in('id', idsKey.split(','));
+      // Every column a guest may read (the sale columns included); never `*`,
+      // which a guest is refused (src/lib/guest-menu-columns.ts).
+      const { data, error } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).in('id', idsKey.split(','));
       if (error) throw error;
       return data ?? [];
     },
