@@ -2,76 +2,97 @@
 
 Copy everything between the rules into Lovable. Nothing else needs to be said.
 
-## Next: suggestions that earn (2 December 2026)
+## Next: guests can no longer read what a dish costs (2 December 2026)
 
-One migration, `20261121100000_reco_earn.sql`, merged to `main` in `ace20f5` (PR #47).
-`docs/migration-runner.sql` is pinned to `ace20f5` (PR #47) and contains only this file.
-What it does:
+One migration, `20261202100000_hide_dish_costs.sql`, merged to `main` in `7c0d3f3` (PR #49). `docs/migration-runner.sql` is pinned to `7c0d3f3` and contains only this file.
 
-- **New table `reco_attach_rates`:** per restaurant and time of day, how often tables order each kind of thing anyway. It is filled from the existing orders at the end of the file. Only signed-in staff can read it; guests cannot.
-- **Replaced suggestion functions:**
-  - The ranker (`reco_rank_scored_v3`): a suggestion is worth only the margin it adds over what the table would have ordered anyway.
-  - `refresh_menu_intelligence`: also rebuilds the attach rates.
-  - `suggestion_performance`: the admin's Weak column uses the new test.
-  - `reco_policy_version_for`: now returns `v3-earn`.
-- **New helper functions,** all of them pure calculations: `reco_attach_factor`, `reco_displaced_cm`, `reco_lgamma`, `reco_beta_cdf`, `reco_chance_at_least`, `reco_pair_weak`, `reco_pair_demoted`, `refresh_reco_attach_rates`.
-- **No menu, order, payment, staff, reservation or analytics rows change.** No setting changes: measuring stays at 0 %, `reco_learner` stays `v3`.
-- Nothing references the `auth` schema and nothing adds a foreign key. Safe to run again. No Edge Function needs deploying. Safe at any hour; best after La Soul closes.
+- **What it does:** guests (`anon`) lose SELECT on `menu_items` and get it back on the 37 columns that are not costs. `food_cost` and `margin_score` are no longer readable by guests. The row policy is unchanged.
+- **Staff are unaffected:** signed-in staff and admins (`authenticated`) keep the whole table, and the server functions that use costs keep working.
+- **Send it only after the app is live:** Netlify must already have published PR #49 (the guest pages now name their columns), plus 15 minutes so open screens have taken the new version. With the old app a guest's `select=*` would be refused.
+- **Production matches:** `src/integrations/supabase/types.ts`, as Lovable regenerated it on 2 December, lists exactly the 39 columns the file expects.
+- Changes no row. Safe to run again. No Edge Function. Best when La Soul is closed.
 
 ---
 
-> **Task: apply one migration with `docs/migration-runner.sql`. Do not retype the migration file and do not write any other SQL that changes data, schema or permissions. No Edge Function needs deploying.**
+> **Task: apply one migration with `docs/migration-runner.sql`. Do not retype the migration file and do not write any other SQL that changes data, schema or permissions. In particular, never grant SELECT on `public.menu_items` to `anon` or `PUBLIC` as a whole table: that would give guests the costs again. No Edge Function needs deploying.**
 >
 > Make sure your checkout is the latest `main`.
 >
-> 1. Before anything changes, run this read-only and paste the raw output of each query:
+> 1. Before anything changes, run each of these read-only queries on its own and paste the raw output:
 >    ```sql
->    SELECT v.slug, rs.reco_auto_holdout_pct, rs.reco_learner, rs.reco_holdout_pct, rs.recommendations_enabled
->      FROM public.restaurant_settings rs JOIN public.venues v ON v.id = rs.venue_id ORDER BY v.slug;
->    SELECT id, name, policy_version, holdout_pct, auto, venue_id, ended_at
->      FROM public.experiments WHERE ended_at IS NULL;
+>    SELECT string_agg(column_name, ',' ORDER BY column_name) AS columns, count(*) AS n
+>      FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'menu_items';
+>    SELECT has_column_privilege('anon', 'public.menu_items', 'food_cost', 'SELECT') AS guests_cost_before,
+>           has_table_privilege('anon', 'public.menu_items', 'SELECT') AS guests_whole_table_before;
 >    ```
+>    Expected:
+>    - `n = 39` and exactly these column names (the order may differ): `allergens,available_before_delete,available_from,available_to,created_at,deleted_at,deleted_by,description,description_ar,description_bs,dietary_tags,featured_note,featured_note_ar,featured_note_bs,featured_rank,food_cost,id,image_url,is_available,margin_score,meal_role,merchandising_tags,name,name_ar,name_bs,new_until,portion_note,prep_minutes,price,sale_ends_at,sale_kind,sale_label,sale_starts_at,sale_value,sort_order,station,subcategory_id,updated_at,venue_id`
+>    - then most likely `true, true`: that is the leak this migration fixes. If either is `false`, say so and go on.
+>
+>    **If the columns differ in any way, stop here and paste what you got.**
 > 2. Run `docs/migration-runner.sql` step by step, each step as its own query:
 >    - Step 0 (pg_net installed);
 >    - Step 1 (queue the download, expect 1 row);
 >    - Step 2 (expect 1 row, `arrived_exactly = true`);
->    - then Step 3, block **1 of 1**, as one query (it is 64 KB; give it a moment).
+>    - then Step 3, block **1 of 1**, as one query.
 >
 >    If the block fails, stop and report the exact error; a failed block changes nothing.
-> 3. Check, read-only, each as its own query, and paste the raw output of each:
+> 3. Check, read-only, each query on its own, and paste the raw output:
 >    ```sql
->    SELECT v.slug, rs.reco_auto_holdout_pct, rs.reco_learner, rs.reco_holdout_pct, rs.recommendations_enabled,
->           public.reco_policy_version_for(v.id) AS policy
->      FROM public.restaurant_settings rs JOIN public.venues v ON v.id = rs.venue_id ORDER BY v.slug;
->    SELECT to_regclass('public.reco_attach_rates') IS NOT NULL AS attach_table,
->           to_regprocedure('public.refresh_reco_attach_rates(integer)') IS NOT NULL AS refresh_attach,
->           to_regprocedure('public.reco_attach_factor(uuid,text,text,text,integer)') IS NOT NULL AS attach_factor,
->           to_regprocedure('public.reco_displaced_cm(uuid,text,text,text,integer)') IS NOT NULL AS displaced,
->           to_regprocedure('public.reco_pair_weak(integer,integer,numeric,numeric,integer)') IS NOT NULL AS pair_weak,
->           to_regprocedure('public.reco_pair_demoted(integer,integer,integer,integer)') IS NOT NULL AS pair_demoted,
->           (SELECT prosrc LIKE '%reco_displaced_cm%' FROM pg_proc
->             WHERE oid = to_regprocedure('public.reco_rank_scored_v3(uuid[],text,text,integer,uuid,text[],integer[])')) AS ranker_earns;
->    SELECT has_table_privilege('anon', 'public.reco_attach_rates', 'SELECT') AS guests_read_attach,
->           has_function_privilege('anon', 'public.refresh_reco_attach_rates(integer)', 'EXECUTE') AS guests_refresh,
->           has_function_privilege('anon', 'public.guest_get_recommendations(uuid,text,uuid[],text,text,integer,text[],text[],uuid[],integer[])', 'EXECUTE') AS guests_get_suggestions;
->    SELECT v.slug, count(a.*) AS attach_rows
->      FROM public.venues v LEFT JOIN public.reco_attach_rates a ON a.venue_id = v.id GROUP BY v.slug ORDER BY v.slug;
->    SELECT id, name, policy_version, holdout_pct, auto, venue_id, ended_at
->      FROM public.experiments WHERE ended_at IS NULL;
+>    SELECT has_column_privilege('anon', 'public.menu_items', 'food_cost', 'SELECT') AS guests_cost,
+>           has_column_privilege('anon', 'public.menu_items', 'margin_score', 'SELECT') AS guests_margin,
+>           has_table_privilege('anon', 'public.menu_items', 'SELECT') AS guests_whole_table,
+>           has_column_privilege('anon', 'public.menu_items', 'price', 'SELECT') AS guests_price,
+>           has_column_privilege('anon', 'public.menu_items', 'name', 'SELECT') AS guests_name,
+>           has_table_privilege('authenticated', 'public.menu_items', 'SELECT') AS staff_whole_table;
+>    SELECT count(*) FILTER (WHERE has_column_privilege('anon', 'public.menu_items', column_name, 'SELECT')) AS guest_columns,
+>           count(*) AS all_columns
+>      FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'menu_items';
+>    SELECT tablename, policyname, cmd, roles FROM pg_policies WHERE tablename = 'menu_items' ORDER BY policyname;
 >    ```
 >    Expected, in order:
->    - Two rows, `lasoul` and `veraitalia`: the first four values the same as in your baseline, and `policy` = `v3-earn` (or `v3-earn-thompson` where sampling was already on).
->    - Seven `true`.
->    - `false`, `false`, `true`.
->    - Two rows. `lasoul` should have attach rows above 0; `veraitalia` may be 0. If both are 0, say so: the next scheduled refresh fills them, and that is not an error.
->    - The same experiments as in your baseline.
+>    - `false, false, false, true, true, true`;
+>    - `37, 39`;
+>    - the same `menu_items` policies as before, among them "Anyone can view available menu items" (SELECT).
 >
->    If anything else differs, stop and paste what you got; do not fix it yourself.
+>    If anything differs, stop and paste what you got; do not fix it yourself.
 > 4. Change no file by hand and deploy no function.
 >
-> Do not call `refresh_reco_attach_rates`, `refresh_menu_intelligence`, `reco_keep_measuring`, `run_scheduled_reco_measuring`, `set_reco_auto_holdout`, `maybe_enable_sampling`, `stop_experiment` or `guest_get_recommendations`: each writes. Do not change any restaurant setting or any row of `experiments`, and do not grant anything.
->
-> Files your schema-change tool writes by itself are fine (its own migration record, a regenerated `src/integrations/supabase/types.ts`, `.lovable` notes). Edit no other file by hand. Do not create or change any user account, password or credential, do not place an order, and do not enable online card payments.
+> Do not grant or revoke anything else, and do not change any policy. Files your schema-change tool writes by itself are fine (its own migration record, a regenerated `src/integrations/supabase/types.ts`, `.lovable` notes). Edit no other file by hand. Do not create or change any user account, password or credential, do not place an order, and do not enable online card payments.
+
+---
+
+### Rule for every later migration: `menu_items` uses column privileges
+
+Guests (`anon`) may read only the columns granted to them in `20261202100000_hide_dish_costs.sql`, never `food_cost` or `margin_score`.
+
+- **A migration that adds a column to `menu_items` must decide which side it is on:**
+  - if guests should see it: `GRANT SELECT (new_column) ON public.menu_items TO anon;` in the same file, and add it to `GUEST_MENU_ITEM_COLUMNS` in `src/lib/guest-menu-columns.ts`;
+  - if not: add it to `PRIVATE_MENU_ITEM_COLUMNS`.
+
+  `supabase/tests/hide-dish-costs.test.ts` fails until one of the two is done.
+- **Each of these hands guests the costs again, so never write them:**
+  - `GRANT SELECT ON public.menu_items TO anon` (the whole table);
+  - SELECT on it to PUBLIC;
+  - a blanket `GRANT … ON ALL TABLES IN SCHEMA public TO anon`.
+- **Guest code must name its columns** (`select(GUEST_MENU_ITEM_COLUMNS)`). `select('*')` as a guest is refused with 42501.
+- **A new function a guest can call** must not return a `menu_items` row, `to_jsonb()` of one, or either cost column.
+
+---
+
+## Done: suggestions that earn (2 December 2026)
+
+Applied by Lovable on 2 December 2026 (runner pinned to `ace20f5`, recorded as `drizzle/migrations/0016_apply_verified_reco_earn_runner.sql`). The block applied and every check matched:
+- the table and functions are present, and the ranker uses the displaced margin;
+- guests cannot read the attach rates or refresh them, and still get suggestions;
+- attach rows: La Soul 40, Vera Italia 2;
+- no experiment was opened.
+
+The first check query in the prompt failed with `permission denied for function reco_policy_version_for`: Lovable's role is not the function's owner, so a check must not call it. A follow-up check reads the settings and `pg_proc.prosrc` instead.
+
+Also on 2 December, Lovable committed a change of its own, `drizzle/migrations/0017_restrict_affinity_prep_stats_to_staff.sql`: guests lost SELECT on `menu_item_prep_stats` and `session_item_affinity`, and staff got policies through `can_staff`. Only the admin's prep accuracy panel reads either table directly, and the guest side goes through SECURITY DEFINER functions, so nothing a guest uses changed. It is not in `supabase/migrations/`.
+
+The full prompt is in the git history of this file at `4355cd6`.
 
 ---
 
