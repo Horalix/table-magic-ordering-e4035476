@@ -1532,6 +1532,51 @@ export type Database = {
           },
         ]
       }
+      reco_attach_rates: {
+        Row: {
+          avg_cm: number
+          daypart: string
+          first_without: number
+          food_visits: number
+          grp: string
+          later_with: number
+          updated_at: string
+          venue_id: string
+          with_grp: number
+        }
+        ComputedFields: never
+        Insert: {
+          avg_cm?: number
+          daypart: string
+          first_without?: number
+          food_visits?: number
+          grp: string
+          later_with?: number
+          updated_at?: string
+          venue_id: string
+          with_grp?: number
+        }
+        Update: {
+          avg_cm?: number
+          daypart?: string
+          first_without?: number
+          food_visits?: number
+          grp?: string
+          later_with?: number
+          updated_at?: string
+          venue_id?: string
+          with_grp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reco_attach_rates_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reco_clash: {
         Row: {
           candidate_kind: string
@@ -4231,8 +4276,36 @@ export type Database = {
       }
       rebuild_reco_learning: { Args: { _days?: number }; Returns: Json }
       reclassify_meal_roles: { Args: Record<PropertyKey, never>; Returns: Json }
+      reco_attach_factor: {
+        Args: {
+          _daypart: string
+          _grp: string
+          _placement: string
+          _qty?: number
+          _venue: string
+        }
+        Returns: number
+      }
+      reco_beta_cdf: {
+        Args: { _a: number; _b: number; _x: number }
+        Returns: number
+      }
+      reco_chance_at_least: {
+        Args: { _accepted: number; _shown: number; _target?: number }
+        Returns: number
+      }
       reco_decayed: {
         Args: { _at: string; _w: number; _w_at: string }
+        Returns: number
+      }
+      reco_displaced_cm: {
+        Args: {
+          _daypart: string
+          _grp: string
+          _placement: string
+          _qty?: number
+          _venue: string
+        }
         Returns: number
       }
       reco_funnel: {
@@ -4284,7 +4357,27 @@ export type Database = {
           item_id: string
         }[]
       }
+      reco_lgamma: { Args: { _x: number }; Returns: number }
       reco_now: { Args: Record<PropertyKey, never>; Returns: string }
+      reco_pair_demoted: {
+        Args: {
+          _accepted: number
+          _dish_accepted: number
+          _dish_shown: number
+          _shown: number
+        }
+        Returns: boolean
+      }
+      reco_pair_weak: {
+        Args: {
+          _accepted: number
+          _credibility?: number
+          _min_shown?: number
+          _shown: number
+          _target?: number
+        }
+        Returns: boolean
+      }
       reco_policy_version: { Args: Record<PropertyKey, never>; Returns: string }
       reco_policy_version_for: { Args: { _venue: string }; Returns: string }
       reco_posterior_v4: {
@@ -4477,6 +4570,7 @@ export type Database = {
         Returns: Json
       }
       refresh_prep_stats: { Args: { _days?: number }; Returns: number }
+      refresh_reco_attach_rates: { Args: { _days?: number }; Returns: number }
       refresh_session_affinity: {
         Args: { _days?: number; _min_pair_sessions?: number }
         Returns: number
