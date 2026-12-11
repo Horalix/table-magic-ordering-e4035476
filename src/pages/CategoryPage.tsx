@@ -22,6 +22,7 @@ import { duration, easeEnter, exitTransition, springPill, springSheet } from '@/
 import { DIET_TAGS, DIET_BY_KEY, getItemTags, matchesDietFilter, useDietFilterStore } from '@/lib/dietary';
 import { MERCH_LABELS, merchBadges, unorderableReason, windowLabel } from '@/lib/availability';
 import { categoryPath, sectionSlug } from '@/lib/menu-sections';
+import { categoriesOff, categoriesOnMenu } from '@/lib/category-switch';
 import { PriceTag, SaleBadge, NewBadge, ComboBadge } from '@/components/guest/PriceTag';
 import { useComboMap } from '@/lib/promotions-api';
 import { menuCategoryPath, menuHome } from '@/lib/venues';
@@ -64,6 +65,16 @@ const fetchCategoriesList = async () => {
 const fetchCategory = async (name: string) => {
   const data = await fetchCategoriesList();
   return data.find((c) => c.name === name) ?? data.find((c) => sectionSlug(c.name) === name) ?? null;
+};
+const fetchAllSections = async () => {
+  const { data, error } = await supabase.from('subcategories').select('*').order('sort_order');
+  if (error) throw error;
+  return data;
+};
+const fetchAllDishThumbs = async () => {
+  const { data, error } = await supabase.from('menu_items').select('id, subcategory_id, image_url, is_available, sort_order').order('sort_order');
+  if (error) throw error;
+  return data;
 };
 const fetchSubcategories = async (categoryId: string) => {
   const { data, error } = await supabase.from('subcategories').select('*').eq('category_id', categoryId).order('sort_order');
@@ -309,11 +320,26 @@ const CategoryPage = () => {
   const popularIds = useMemo(() => new Set(popular.map((p) => p.menu_item_id)), [popular]);
 
   const queryClient = useQueryClient();
-  const { data: categories = [] } = useQuery({
+  const { data: allCategories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategoriesList,
     staleTime: 10 * 60 * 1000,
   });
+  // Every section and, lightly, every dish: which categories the restaurant has
+  // turned off (src/lib/category-switch.ts). The same reads, under the same
+  // keys, as the menu home's, so coming from there costs nothing.
+  const { data: allSections = [] } = useQuery({
+    queryKey: ['subcategories-all'],
+    queryFn: fetchAllSections,
+    staleTime: 5 * 60 * 1000,
+  });
+  const { data: allDishes = [] } = useQuery({
+    queryKey: ['menu-section-thumbs'],
+    queryFn: fetchAllDishThumbs,
+    staleTime: 5 * 60 * 1000,
+  });
+  const offCategories = useMemo(() => categoriesOff(allSections, allDishes), [allSections, allDishes]);
+  const categories = useMemo(() => categoriesOnMenu(allCategories, offCategories), [allCategories, offCategories]);
 
   // Once this category is on screen, quietly load the others, so a tab tap
   // switches without a loading state.
@@ -990,6 +1016,30 @@ const CategoryPage = () => {
 
   const localizedCategory = getLocalizedName(category as CategoryRow, locale);
   const iconButton = 'w-11 h-11 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors shrink-0';
+
+  // Turned off by the restaurant (every dish off): reached from an old link or
+  // a tab opened before it was turned off. Said plainly, with the way back.
+  if (offCategories.has(category.id)) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="flex items-center gap-1 ps-2 pe-3 h-14">
+          <button onClick={goBack} aria-label={t('back_to_menu')} className={iconButton}>
+            <ArrowLeft className="w-5 h-5 rtl:rotate-180" aria-hidden />
+          </button>
+          {categories.length > 1 && (
+            <CategoryTabs categories={categories} current={category.name} locale={locale} label={t('menu')} onSelect={switchCategory} printed={vera} />
+          )}
+        </div>
+        <div className="flex flex-col items-center justify-center px-6 pt-24 text-center" role="status">
+          <h1 className="font-serif text-2xl font-semibold text-foreground">{localizedCategory}</h1>
+          <p className="mt-2 text-sm font-sans text-muted-foreground">{t('category_off')}</p>
+          <button onClick={goBack} className="mt-6 px-5 min-h-[44px] rounded-full bg-primary text-primary-foreground text-sm font-sans font-medium">
+            {t('back_to_menu')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <OpeningContext.Provider value={opening}>

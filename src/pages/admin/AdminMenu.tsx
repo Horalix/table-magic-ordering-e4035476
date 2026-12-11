@@ -25,6 +25,7 @@ import { DIET_BY_KEY, getItemTags } from '@/lib/dietary';
 import { Link, useSearchParams } from 'react-router-dom';
 import { isNew, saleScheduled } from '@/lib/promotions';
 import { shownVenueSlug } from '@/lib/current-venue';
+import { categoryFlip, categoryState, type CategoryState } from '@/lib/category-switch';
 import {
   SHOW_DELETED, binEntries, binReady, deleteMenuEntry, deletedWhen, liveMenu, restoreMenuEntry, whatWent,
   type BinKind, type Binnable,
@@ -151,6 +152,37 @@ const AvailabilitySwitch = ({ item, onToggle }: { item: MenuItemRow; onToggle: (
     <span className="hidden w-[54px] text-start sm:inline">{item.is_available ? 'Available' : 'Sold out'}</span>
   </button>
 );
+
+/**
+ * A whole category on or off the menu: the dish switch, one level up.
+ *
+ * Off takes every dish in it off at once and guests stop seeing the category;
+ * on puts every dish back (src/lib/category-switch.ts). A category with no
+ * dishes yet has nothing to switch, so its switch is greyed out.
+ */
+const CategorySwitch = ({ name, state, onToggle }: { name: string; state: CategoryState; onToggle: () => void }) => {
+  const on = state !== 'off';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={`${name}: ${on ? 'on the menu' : 'off the menu'}`}
+      title={state === 'empty' ? 'Add a dish first' : on ? `Take all of ${name} off the menu` : `Put all of ${name} back on the menu`}
+      disabled={state === 'empty'}
+      onClick={onToggle}
+      className={cn(
+        'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-1.5 text-xs font-sans font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40 sm:px-2.5',
+        on ? 'text-primary hover:bg-primary/10' : 'text-destructive hover:bg-destructive/10',
+      )}
+    >
+      <span aria-hidden className={cn('relative inline-flex h-6 w-10 shrink-0 rounded-full transition-colors', on ? 'bg-primary' : 'bg-muted-foreground/30')}>
+        <span className={cn('absolute top-0.5 h-5 w-5 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none', on ? 'translate-x-[18px]' : 'translate-x-0.5')} />
+      </span>
+      <span className="hidden whitespace-nowrap text-start sm:inline">{on ? 'On the menu' : 'Off the menu'}</span>
+    </button>
+  );
+};
 
 /** What a guest sees on a dish, as small quiet pills. */
 const DishBadges = ({ item }: { item: MenuItemRow }) => {
@@ -458,6 +490,57 @@ const AdminMenu = () => {
     });
   };
 
+  /** A category's switch while its write is out: a second tap then would race the first. */
+  const categoryWriting = useRef<Set<string>>(new Set());
+
+  /**
+   * Set several dishes' availability in one request, on screen at once.
+   *
+   * One UPDATE is all or nothing in the database. The rows it returns are
+   * counted, so a dish the database did not change is never shown as changed:
+   * if any is missing, the menu is read again and shows what is really saved.
+   */
+  const setDishesAvailable = async (ids: string[], value: boolean): Promise<string | null> => {
+    const wanted = new Set(ids);
+    setMenuRows((prev) => prev.map((cat) => ({
+      ...cat,
+      subcategories: (cat.subcategories ?? []).map((sub) => ({
+        ...sub,
+        menu_items: (sub.menu_items ?? []).map((it) => (wanted.has(it.id) ? { ...it, is_available: value } : it)),
+      })),
+    })));
+    const { data, error } = await supabase.from('menu_items').update({ is_available: value }).in('id', ids).select('id');
+    if (error || (data?.length ?? 0) < ids.length) {
+      await fetchMenu();
+      return error?.message ?? 'some dishes were not changed; the menu now shows what is saved';
+    }
+    return null;
+  };
+
+  /**
+   * The whole category off the menu, or back on (src/lib/category-switch.ts):
+   * off takes off the dishes still on offer and guests stop seeing the
+   * category; on puts every dish back. Undo puts back exactly the dishes this
+   * tap changed, so a dish that was already sold out stays sold out.
+   */
+  const toggleCategory = async (cat: AdminCategory, flip = categoryFlip((cat.subcategories ?? []).flatMap((s) => s.menu_items ?? []))) => {
+    const { next, changes } = flip;
+    if (changes.length === 0 || categoryWriting.current.has(cat.id)) return;
+    categoryWriting.current.add(cat.id);
+    const ids = changes.map((c) => c.id);
+    const failed = await setDishesAvailable(ids, next).finally(() => categoryWriting.current.delete(cat.id));
+    if (failed) { toast.error(`Could not update ${cat.name}: ${failed}`); return; }
+    const dishes = plural(ids.length, 'dish', 'dishes');
+    toast.success(next ? `${cat.name} is back on the menu` : `${cat.name} is off the menu`, {
+      description: next ? `${dishes} can be ordered again.` : `${dishes} taken off. Guests no longer see ${cat.name}.`,
+      duration: UNDO_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => { void toggleCategory(cat, { next: !next, changes: changes.map((c) => ({ id: c.id, was: next })) }); },
+      },
+    });
+  };
+
   /**
    * Put it in the bin: guests stop seeing it at once, past orders keep it,
    * and the toast's Undo (or Restore in "Recently deleted", any time later)
@@ -584,16 +667,16 @@ const AdminMenu = () => {
    * appear anywhere, because "not on the menu" looks exactly like "we do not
    * sell that".
    */
-  const offMenu = useMemo(() => {
-    const out: MenuItemRow[] = [];
+  const { offMenu, offCategories } = useMemo(() => {
+    const dishes: MenuItemRow[] = [];
+    const whole: AdminCategory[] = [];
     for (const cat of categories) {
-      for (const sub of cat.subcategories ?? []) {
-        for (const item of sub.menu_items ?? []) {
-          if (!item.is_available) out.push(item);
-        }
-      }
+      const items = (cat.subcategories ?? []).flatMap((sub) => sub.menu_items ?? []);
+      // A category switched off is listed once, as itself, not as every dish in it.
+      if (categoryState(items) === 'off') { whole.push(cat); continue; }
+      for (const item of items) if (!item.is_available) dishes.push(item);
     }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    return { offMenu: dishes.sort((a, b) => a.name.localeCompare(b.name)), offCategories: whole };
   }, [categories]);
 
   /** Flat search across the whole menu, because the tree is three levels deep. */
@@ -781,7 +864,7 @@ const AdminMenu = () => {
         looks exactly like "we do not sell that", so it never gets put back
         and the loss never shows up anywhere.
       */}
-      {offMenu.length > 0 && !listed && (
+      {(offMenu.length > 0 || offCategories.length > 0) && !listed && (
         <AdminCard className="mb-5 p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive" aria-hidden>
@@ -789,10 +872,28 @@ const AdminMenu = () => {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-serif text-base font-semibold text-foreground">
-                {offMenu.length === 1 ? '1 dish is sold out right now' : `${offMenu.length} dishes are sold out right now`}
+                {[
+                  offCategories.length === 1 && `${offCategories[0].name} is off the menu`,
+                  offCategories.length > 1 && `${offCategories.length} categories are off the menu`,
+                  offMenu.length === 1 && '1 dish is sold out right now',
+                  offMenu.length > 1 && `${offMenu.length} dishes are sold out right now`,
+                ].filter(Boolean).join(' · ')}
               </p>
               <p className="mt-0.5 text-[13px] font-sans text-muted-foreground">Guests cannot order these. Tap one when it is back in stock.</p>
               <div className="mt-3 flex flex-wrap gap-2">
+                {offCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => { void toggleCategory(cat); }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-destructive/30 bg-card ps-3.5 pe-2 text-[13px] font-sans font-semibold text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5 sm:min-h-[38px]"
+                    title={`Put all of ${cat.name} back on the menu`}
+                  >
+                    {cat.name}
+                    <span className="text-[11px] font-medium text-muted-foreground">whole category</span>
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Back on</span>
+                  </button>
+                ))}
                 {offMenu.map((item) => (
                   <button
                     key={item.id}
@@ -874,6 +975,7 @@ const AdminMenu = () => {
             const subs = cat.subcategories ?? [];
             const dishes = subs.flatMap((s) => s.menu_items ?? []);
             const soldOut = dishes.filter((d) => !d.is_available).length;
+            const catState = categoryState(dishes);
             return (
               <AdminCard key={cat.id} className="overflow-hidden">
                 <div className="flex items-center gap-1 pe-1.5 sm:pe-3">
@@ -886,15 +988,18 @@ const AdminMenu = () => {
                     <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', categoryOpen && 'rotate-90')} />
                     <span className="min-w-0">
                       <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="truncate font-serif text-lg font-semibold text-foreground">{cat.name}</span>
+                        <span className={cn('truncate font-serif text-lg font-semibold', catState === 'off' ? 'text-muted-foreground' : 'text-foreground')}>{cat.name}</span>
                         {cat.name_bs && <span className="hidden truncate text-xs text-muted-foreground sm:inline">{cat.name_bs}</span>}
                       </span>
                       <span className="mt-0.5 block text-xs font-sans text-muted-foreground tabular-nums">
                         {plural(subs.length, 'section', 'sections')} · {plural(dishes.length, 'dish', 'dishes')}
-                        {soldOut > 0 && <span className="text-destructive"> · {soldOut} sold out</span>}
+                        {catState === 'off'
+                          ? <span className="font-semibold text-destructive"> · Off the menu</span>
+                          : soldOut > 0 && <span className="text-destructive"> · {soldOut} sold out</span>}
                       </span>
                     </span>
                   </button>
+                  <CategorySwitch name={cat.name} state={catState} onToggle={() => { void toggleCategory(cat); }} />
                   {/* Five buttons left a phone 0–9px for the category's name;
                       there they live behind one menu button, as on a dish. */}
                   <DropdownMenu>
