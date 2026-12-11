@@ -68,6 +68,7 @@ const translations: Record<string, Record<Locale, string>> = {
   'your_tab': { en: 'Your tab', bs: 'Vaš račun', ar: 'فاتورتك' },
   'table': { en: 'Table', bs: 'Sto', ar: 'الطاولة' },
   'back_to_menu': { en: 'Back to menu', bs: 'Nazad na meni', ar: 'العودة إلى القائمة' },
+  'category_off': { en: 'Not on the menu right now.', bs: 'Trenutno nije na meniju.', ar: 'غير متوفر في القائمة حالياً.' },
   'browse_menu': { en: 'Just browse the menu', bs: 'Pogledaj meni bez naručivanja', ar: 'تصفّح القائمة فقط' },
 
   // Ordering safely

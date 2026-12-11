@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Phone, MapPin, ChevronRight, QrCode, RefreshCw, BadgeCheck, CalendarClock } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { categoriesOff, categoriesOnMenu } from '@/lib/category-switch';
 import { supabase } from '@/integrations/supabase/client';
 import CallWaiterButton from '@/components/guest/CallWaiterButton';
 import { useCartStore } from '@/lib/cart-store';
@@ -110,7 +111,7 @@ const GuestMenu = () => {
   // on (menu_viewed below included). See components/guest/FirstVisitGuideRules.ts.
   const guideState = useGuideVisit(hasSession);
 
-  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesFailed, refetch: refetchCategories } = useQuery({
+  const { data: allCategories = [], isLoading: categoriesLoading, isError: categoriesFailed, refetch: refetchCategories } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -146,6 +147,12 @@ const GuestMenu = () => {
     },
     staleTime: 5 * 60 * 1000,
   });
+
+  // A category the restaurant has turned off (every dish off, src/lib/category-switch.ts) is not shown.
+  const categories = useMemo(
+    () => categoriesOnMenu(allCategories, categoriesOff(subcategories, thumbs)),
+    [allCategories, subcategories, thumbs],
+  );
 
   const sectionsByCategory = useMemo(() => {
     // The first photographed item in each section, preferring one that is not sold out.
