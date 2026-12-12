@@ -1,4 +1,4 @@
-import { test, expect, seedSession } from './fixtures';
+import { test, expect, seedSession, type StubState } from './fixtures';
 
 /**
  * The guest journey, end to end, in a mobile viewport.
@@ -8,7 +8,25 @@ import { test, expect, seedSession } from './fixtures';
  * happened.
  */
 
+// One sold-out dish stays visible only if its category still has something to offer.
+function sellOutOneDish(state: StubState) {
+  const burger = state.menuItems[0];
+  state.menuItems = [
+    { ...burger, is_available: false },
+    { ...burger, id: 'item-classic', name: 'Classic Burger', name_bs: 'Classic Burger', sort_order: 2 },
+  ];
+}
+
 test.describe('menu and discovery', () => {
+  test('a link to a wholly unavailable category offers a way back', async ({ page, state }) => {
+    state.menuItems = [{ ...state.menuItems[0], is_available: false }];
+    await page.goto('/menu/food');
+    await expect(page.getByText('Not on the menu right now.')).toBeVisible();
+    await page.getByRole('status').getByRole('button', { name: 'Back to menu' }).click();
+    await expect(page.getByRole('heading', { name: 'Drinks' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food' })).toHaveCount(0);
+  });
+
   test('the menu is readable and the categories are reachable', async ({ page }) => {
     await page.goto('/menu');
 
@@ -100,7 +118,7 @@ test.describe('menu and discovery', () => {
     // vanished — while MenuSearch deliberately showed it. The two surfaces
     // disagreed, and a guest who came for that dish concluded the restaurant
     // had stopped making it rather than learning it had run out today.
-    state.menuItems = [{ ...state.menuItems[0], is_available: false }];
+    sellOutOneDish(state);
 
     await page.goto('/menu/food');
 
@@ -112,7 +130,7 @@ test.describe('menu and discovery', () => {
   test('a sold-out dish offers what to have instead, one tap from the order', async ({ page, state }) => {
     // The page of a sold-out dish said "Sold out" and nothing else: the sale
     // was lost, though the database knew what to offer (guest_get_substitutes).
-    state.menuItems = [{ ...state.menuItems[0], is_available: false }];
+    sellOutOneDish(state);
     const asked: unknown[] = [];
     await page.route('**/rest/v1/rpc/guest_get_substitutes**', (route) => {
       asked.push(route.request().postDataJSON());
@@ -143,7 +161,7 @@ test.describe('menu and discovery', () => {
   });
 
   test('a guest only reading the menu sees the alternatives, with nothing to tap', async ({ page, state }) => {
-    state.menuItems = [{ ...state.menuItems[0], is_available: false }];
+    sellOutOneDish(state);
     await page.route('**/rest/v1/rpc/guest_get_substitutes**', (route) => route.fulfill({
       status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify([{ id: 'item-manhattan', name: 'Manhattan Burger', name_bs: null, name_ar: null, price: 15, image_url: null }]),

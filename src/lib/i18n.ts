@@ -92,7 +92,7 @@ const translations: Record<string, Record<Locale, string>> = {
   'leave': { en: 'Leave', bs: 'Napusti', ar: 'مغادرة' },
   'stay': { en: 'Stay', bs: 'Ostani', ar: 'البقاء' },
   'browse_scan_banner': { en: 'You’re browsing. Scan the QR code on your table to order.', bs: 'Trenutno samo razgledate meni. Skenirajte QR kod na stolu da biste naručili.', ar: 'أنت تتصفح القائمة. امسح رمز QR على طاولتك للطلب.' },
-  'load_failed': { en: 'Couldn’t load this. Check your connection.', bs: 'Učitavanje nije uspjelo. Provjerite internet vezu.', ar: 'تعذر التحميل. تحقق من اتصالك.' },
+  'load_failed': { en: 'Couldn’t load this part of the menu.', bs: 'Ovaj dio menija nije moguće učitati.', ar: 'تعذّر تحميل هذا الجزء من القائمة.' },
   'subtotal': { en: 'Subtotal', bs: 'Međuzbir', ar: 'المجموع الفرعي' },
   'orders_count_one': { en: 'order', bs: 'narudžba', ar: 'طلب' },
   'orders_count_other': { en: 'orders', bs: 'narudžbe', ar: 'طلبات' },

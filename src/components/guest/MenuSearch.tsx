@@ -59,7 +59,7 @@ const MenuSearch = ({ canOrder, onOpenItem }: Props) => {
   const deferred = useDeferredValue(query);
   const trimmed = deferred.trim();
 
-  const { data = [], isFetching, isError } = useQuery({
+  const { data = [], isFetching, isError, refetch } = useQuery({
     queryKey: ['menu-search', trimmed, locale],
     queryFn: async (): Promise<SearchRow[]> => {
       const { data: rows, error } = await supabase.rpc('guest_search_menu' as never, {
@@ -129,7 +129,12 @@ const MenuSearch = ({ canOrder, onOpenItem }: Props) => {
       {active && (
         <div className="mt-2" aria-live="polite">
           {isError ? (
-            <p className="py-6 text-center text-sm font-sans text-muted-foreground" role="alert">{t('load_failed')}</p>
+            <div className="py-6 text-center text-sm font-sans" role="alert">
+              <p>{t('load_failed')}</p>
+              <button type="button" onClick={() => void refetch()} className="mt-3 min-h-[44px] rounded-full bg-primary px-4 font-medium text-primary-foreground">
+                {t('try_again')}
+              </button>
+            </div>
           ) : grouped.length === 0 && !isFetching ? (
             <div className="py-8 text-center">
               <p className="font-serif text-base font-semibold text-foreground">{t('search_no_results')}</p>
