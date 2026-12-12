@@ -92,6 +92,7 @@ const translations: Record<string, Record<Locale, string>> = {
   'leave': { en: 'Leave', bs: 'Napusti', ar: 'مغادرة' },
   'stay': { en: 'Stay', bs: 'Ostani', ar: 'البقاء' },
   'browse_scan_banner': { en: 'You’re browsing. Scan the QR code on your table to order.', bs: 'Trenutno samo razgledate meni. Skenirajte QR kod na stolu da biste naručili.', ar: 'أنت تتصفح القائمة. امسح رمز QR على طاولتك للطلب.' },
+  'menu_refresh_failed': { en: 'Showing the last menu we loaded. Prices and availability may have changed.', bs: 'Prikazan je posljednji učitani meni. Cijene i dostupnost su se možda promijenile.', ar: 'نعرض آخر قائمة تم تحميلها. قد تكون الأسعار والأصناف المتوفرة قد تغيّرت.' },
   'load_failed': { en: 'Couldn’t load this part of the menu.', bs: 'Ovaj dio menija nije moguće učitati.', ar: 'تعذّر تحميل هذا الجزء من القائمة.' },
   'subtotal': { en: 'Subtotal', bs: 'Međuzbir', ar: 'المجموع الفرعي' },
   'orders_count_one': { en: 'order', bs: 'narudžba', ar: 'طلب' },

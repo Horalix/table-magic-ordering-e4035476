@@ -1,3 +1,5 @@
+import { MenuReadNotice } from '@/components/guest/MenuReadNotice';
+import { categoryList, sectionList } from '@/lib/menu-lists';
 import React, { useCallback, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -111,27 +113,8 @@ const GuestMenu = () => {
   // on (menu_viewed below included). See components/guest/FirstVisitGuideRules.ts.
   const guideState = useGuideVisit(hasSession);
 
-  const { data: allCategories = [], isLoading: categoriesLoading, isError: categoriesFailed, refetch: refetchCategories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('categories')
-        .select('*')
-        .order('sort_order');
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  const { data: subcategories = [] } = useQuery({
-    queryKey: ['subcategories-all'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('subcategories').select('*').order('sort_order');
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: allCategories = [], isLoading: categoriesLoading, error: categoryError, isRefetchError, refetch: refetchCategories } = useQuery(categoryList);
+  const { data: subcategories = [] } = useQuery(sectionList);
 
   // Just enough of every item to give each section a photo. The full rows are
   // fetched by the category page, so this stays a few kilobytes.
@@ -359,9 +342,9 @@ const GuestMenu = () => {
 
         <div className="space-y-8">
           {categoriesLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="w-full aspect-[3/2] rounded-xl" />)}
-          {categoriesFailed && (
+          {categoryError && (
             <div className="p-5 rounded-2xl border border-border bg-card text-center" role="alert">
-              <p className="text-sm font-sans text-foreground">{t('load_failed')}</p>
+              <MenuReadNotice error={categoryError} cached={isRefetchError} />
               <button
                 onClick={() => void refetchCategories()}
                 className="mt-3 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full bg-primary text-primary-foreground text-sm font-sans font-medium"

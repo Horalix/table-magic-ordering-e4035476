@@ -1,3 +1,5 @@
+import { MenuReadNotice } from '@/components/guest/MenuReadNotice';
+import { menuReadOptions, readMenu } from '@/lib/menu-read';
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X, Plus } from 'lucide-react';
@@ -59,15 +61,15 @@ const MenuSearch = ({ canOrder, onOpenItem }: Props) => {
   const deferred = useDeferredValue(query);
   const trimmed = deferred.trim();
 
-  const { data = [], isFetching, isError, refetch } = useQuery({
+  const { data = [], isFetching, isError, error, refetch } = useQuery({
+    ...menuReadOptions,
     queryKey: ['menu-search', trimmed, locale],
     queryFn: async (): Promise<SearchRow[]> => {
-      const { data: rows, error } = await supabase.rpc('guest_search_menu' as never, {
+      const rows = await readMenu<SearchRow[]>('search', signal => supabase.rpc('guest_search_menu' as never, {
         _query: trimmed,
         _limit: 20,
-      } as never);
-      if (error) throw error;
-      return ((rows ?? []) as SearchRow[]).map((r) => ({ ...r, price: Number(r.price) }));
+      } as never).abortSignal(signal));
+      return rows.map((r) => ({ ...r, price: Number(r.price) }));
     },
     enabled: trimmed.length >= 2,
     staleTime: 60_000,
@@ -130,7 +132,7 @@ const MenuSearch = ({ canOrder, onOpenItem }: Props) => {
         <div className="mt-2" aria-live="polite">
           {isError ? (
             <div className="py-6 text-center text-sm font-sans" role="alert">
-              <p>{t('load_failed')}</p>
+              <MenuReadNotice error={error} />
               <button type="button" onClick={() => void refetch()} className="mt-3 min-h-[44px] rounded-full bg-primary px-4 font-medium text-primary-foreground">
                 {t('try_again')}
               </button>

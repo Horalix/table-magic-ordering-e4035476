@@ -1,3 +1,6 @@
+import { MenuReadNotice } from '@/components/guest/MenuReadNotice';
+import { categoryList, sectionList } from '@/lib/menu-lists';
+import { menuReadOptions, readMenu } from '@/lib/menu-read';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useDeferredValue, useCallback, createContext, useContext } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -53,16 +56,6 @@ const categoryNameMap: Record<string, string> = {
 /* The reads a category page needs. Named so the page can also warm the cache
    for the other categories, which is what makes switching between them with
    the header tabs instant instead of a loading screen. */
-const fetchCategoriesList = async () => {
-  const { data, error } = await supabase.from('categories').select('*').order('sort_order');
-  if (error) throw error;
-  return data;
-};
-const fetchAllSections = async () => {
-  const { data, error } = await supabase.from('subcategories').select('*').order('sort_order');
-  if (error) throw error;
-  return data;
-};
 const fetchAllDishThumbs = async () => {
   const { data, error } = await supabase.from('menu_items').select('id, subcategory_id, image_url, is_available, sort_order').order('sort_order');
   if (error) throw error;
@@ -75,8 +68,8 @@ const fetchAllDishThumbs = async () => {
 // and a guest who came for one dish concluded the restaurant had stopped
 // making it. Showing it greyed out answers the question instead.
 const fetchCategoryItems = async (subIds: string[]) => {
-  const { data, error } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).in('subcategory_id', subIds).order('sort_order');
-  if (error) throw error;
+  const data = await readMenu('dishes', signal => supabase.from('menu_items')
+    .select(GUEST_MENU_ITEM_COLUMNS).in('subcategory_id', subIds).order('sort_order').abortSignal(signal));
   // Whatever adds one of these to the order adds it at this price.
   rememberPrices(data);
   return data;
@@ -257,14 +250,10 @@ const CategoryPage = () => {
 
   // Reuse the menu home's venue-scoped lists for both the open category
   // and its tabs. A direct link can load the two lists in parallel.
-  const { data: allCategories = [], isPending: categoriesPending, isError: categoryFailed, refetch: refetchCategories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: fetchCategoriesList,
-  });
-  const { data: allSections = [], isPending: subsPending, isError: subsFailed, refetch: refetchSections } = useQuery({
-    queryKey: ['subcategories-all'],
-    queryFn: fetchAllSections,
-  });
+  const { data: allCategories = [], isPending: categoriesPending, isLoadingError: categoryFailed,
+    error: categoryError, refetch: refetchCategories } = useQuery(categoryList);
+  const { data: allSections = [], isPending: subsPending, isLoadingError: subsFailed,
+    error: sectionsError, refetch: refetchSections } = useQuery(sectionList);
   // A valid response with no match means a bad address, even if sections failed.
   const category = categoriesPending || categoryFailed ? undefined
     : allCategories.find((c) => c.name === categoryName)
@@ -276,7 +265,8 @@ const CategoryPage = () => {
   const subIds = subcategories.map((s) => s.id);
 
   // Every item in this category, once, sliced per section in memory.
-  const { data: allItems = [], isLoading: allLoading, isPending: itemsPending, isError: itemsFailed, refetch: refetchItems } = useQuery({
+  const { data: allItems = [], isLoading: allLoading, isPending: itemsPending, isLoadingError: itemsFailed, error: itemsError, refetch: refetchItems } = useQuery({
+    ...menuReadOptions,
     queryKey: ['menu_items_all', category?.id, subIds],
     queryFn: () => fetchCategoryItems(subIds),
     enabled: subIds.length > 0,
@@ -331,7 +321,7 @@ const CategoryPage = () => {
         if (cancelled || c.id === category.id) continue;
         try {
           const ids = allSections.filter((s) => s.category_id === c.id).map((s) => s.id);
-          if (ids.length) await queryClient.prefetchQuery({ queryKey: ['menu_items_all', c.id, ids], queryFn: () => fetchCategoryItems(ids), staleTime: 5 * 60 * 1000 });
+          if (ids.length) await queryClient.prefetchQuery({ ...menuReadOptions, queryKey: ['menu_items_all', c.id, ids], queryFn: () => fetchCategoryItems(ids), staleTime: 5 * 60 * 1000 });
         } catch { /* best effort: the tab still works, it just loads */ }
       }
     };
@@ -956,17 +946,18 @@ const CategoryPage = () => {
   if (category === null) return <NotFound />;
 
   const loadFailed = categoryFailed || subsFailed || itemsFailed;
+  const readError = (categoryFailed && categoryError) || (subsFailed && sectionsError) || itemsError || categoryError || sectionsError;
   const retryMenu = () => {
-    if (categoryFailed) void refetchCategories();
-    if (subsFailed) void refetchSections();
+    if (categoryError) void refetchCategories();
+    if (sectionsError) void refetchSections();
     // The dependent query starts automatically once it has sections.
-    if (itemsFailed && subIds.length > 0) void refetchItems();
+    if (itemsError && subIds.length > 0) void refetchItems();
   };
 
   if (loadFailed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center" role="alert">
-        <p className="font-serif text-lg font-semibold text-foreground">{t('load_failed')}</p>
+        <div className="font-serif text-lg font-semibold text-foreground"><MenuReadNotice error={readError} /></div>
         <div className="mt-5 flex gap-2">
           <button onClick={goBack} className="px-4 min-h-[44px] rounded-full border border-border text-sm font-sans font-medium">{t('back_to_menu')}</button>
           <button
@@ -1170,6 +1161,12 @@ const CategoryPage = () => {
         <div className={vera ? 'h-px bg-border' : 'h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent'} />
       </div>
 
+      {readError && (
+        <div role="alert" className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm">
+          <MenuReadNotice error={readError} cached />
+          <button type="button" onClick={retryMenu} className="ms-auto min-h-[44px] shrink-0 rounded-full border border-border px-3">{t('try_again')}</button>
+        </div>
+      )}
       {dishesLoading ? (
         <div className="px-4 pt-4 space-y-3">
           {[1, 2, 3, 4].map((i) => (
