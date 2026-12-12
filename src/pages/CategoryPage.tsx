@@ -1,3 +1,6 @@
+import { MenuReadNotice } from '@/components/guest/MenuReadNotice';
+import { categoryList, sectionList } from '@/lib/menu-lists';
+import { menuReadOptions, readMenu } from '@/lib/menu-read';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useDeferredValue, useCallback, createContext, useContext } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -53,31 +56,8 @@ const categoryNameMap: Record<string, string> = {
 /* The reads a category page needs. Named so the page can also warm the cache
    for the other categories, which is what makes switching between them with
    the header tabs instant instead of a loading screen. */
-const fetchCategoriesList = async () => {
-  const { data, error } = await supabase.from('categories').select('*').order('sort_order');
-  if (error) throw error;
-  return data;
-};
-// By name ("Food"), or by the slug in its address ("pizza-napoletana" for
-// Vera Italia's "Pizza Napoletana"). The access rules return only the
-// restaurant being browsed, so two restaurants may share a name. Null when
-// there is none: a mistyped address is "not found", not "check your connection".
-const fetchCategory = async (name: string) => {
-  const data = await fetchCategoriesList();
-  return data.find((c) => c.name === name) ?? data.find((c) => sectionSlug(c.name) === name) ?? null;
-};
-const fetchAllSections = async () => {
-  const { data, error } = await supabase.from('subcategories').select('*').order('sort_order');
-  if (error) throw error;
-  return data;
-};
 const fetchAllDishThumbs = async () => {
   const { data, error } = await supabase.from('menu_items').select('id, subcategory_id, image_url, is_available, sort_order').order('sort_order');
-  if (error) throw error;
-  return data;
-};
-const fetchSubcategories = async (categoryId: string) => {
-  const { data, error } = await supabase.from('subcategories').select('*').eq('category_id', categoryId).order('sort_order');
   if (error) throw error;
   return data;
 };
@@ -88,8 +68,8 @@ const fetchSubcategories = async (categoryId: string) => {
 // and a guest who came for one dish concluded the restaurant had stopped
 // making it. Showing it greyed out answers the question instead.
 const fetchCategoryItems = async (subIds: string[]) => {
-  const { data, error } = await supabase.from('menu_items').select(GUEST_MENU_ITEM_COLUMNS).in('subcategory_id', subIds).order('sort_order');
-  if (error) throw error;
+  const data = await readMenu('dishes', signal => supabase.from('menu_items')
+    .select(GUEST_MENU_ITEM_COLUMNS).in('subcategory_id', subIds).order('sort_order').abortSignal(signal));
   // Whatever adds one of these to the order adds it at this price.
   rememberPrices(data);
   return data;
@@ -268,23 +248,26 @@ const CategoryPage = () => {
   const vera = useVenue().slug === 'veraitalia';
   const thumbShape = vera ? 'rounded-[3px]' : 'rounded-2xl';
 
-  const { data: category, isError: categoryFailed, refetch: refetchCategory } = useQuery({
-    queryKey: ['category', categoryName],
-    queryFn: () => fetchCategory(categoryName as string),
-    retry: 1,
-  });
-
-  const { data: subcategories = [], isPending: subsPending, isError: subsFailed } = useQuery({
-    queryKey: ['subcategories', category?.id],
-    queryFn: () => fetchSubcategories(category!.id),
-    enabled: !!category?.id,
-  });
-
+  // Reuse the menu home's venue-scoped lists for both the open category
+  // and its tabs. A direct link can load the two lists in parallel.
+  const { data: allCategories = [], isPending: categoriesPending, isLoadingError: categoryFailed,
+    error: categoryError, refetch: refetchCategories } = useQuery(categoryList);
+  const { data: allSections = [], isPending: subsPending, isLoadingError: subsFailed,
+    error: sectionsError, refetch: refetchSections } = useQuery(sectionList);
+  // A valid response with no match means a bad address, even if sections failed.
+  const category = categoriesPending || categoryFailed ? undefined
+    : allCategories.find((c) => c.name === categoryName)
+      ?? allCategories.find((c) => sectionSlug(c.name) === categoryName) ?? null;
+  const subcategories = useMemo(
+    () => allSections.filter((s) => s.category_id === category?.id),
+    [allSections, category?.id],
+  );
   const subIds = subcategories.map((s) => s.id);
 
   // Every item in this category, once, sliced per section in memory.
-  const { data: allItems = [], isLoading: allLoading, isPending: itemsPending, isError: itemsFailed, refetch: refetchItems } = useQuery({
-    queryKey: ['menu_items_all', category?.id],
+  const { data: allItems = [], isLoading: allLoading, isPending: itemsPending, isLoadingError: itemsFailed, error: itemsError, refetch: refetchItems } = useQuery({
+    ...menuReadOptions,
+    queryKey: ['menu_items_all', category?.id, subIds],
     queryFn: () => fetchCategoryItems(subIds),
     enabled: subIds.length > 0,
     staleTime: 5 * 60 * 1000,
@@ -320,19 +303,6 @@ const CategoryPage = () => {
   const popularIds = useMemo(() => new Set(popular.map((p) => p.menu_item_id)), [popular]);
 
   const queryClient = useQueryClient();
-  const { data: allCategories = [] } = useQuery({
-    queryKey: ['categories'],
-    queryFn: fetchCategoriesList,
-    staleTime: 10 * 60 * 1000,
-  });
-  // Every section and, lightly, every dish: which categories the restaurant has
-  // turned off (src/lib/category-switch.ts). The same reads, under the same
-  // keys, as the menu home's, so coming from there costs nothing.
-  const { data: allSections = [] } = useQuery({
-    queryKey: ['subcategories-all'],
-    queryFn: fetchAllSections,
-    staleTime: 5 * 60 * 1000,
-  });
   const { data: allDishes = [] } = useQuery({
     queryKey: ['menu-section-thumbs'],
     queryFn: fetchAllDishThumbs,
@@ -350,16 +320,14 @@ const CategoryPage = () => {
       for (const c of categories) {
         if (cancelled || c.id === category.id) continue;
         try {
-          await queryClient.prefetchQuery({ queryKey: ['category', c.name], queryFn: () => fetchCategory(c.name), staleTime: 5 * 60 * 1000 });
-          const subs = await queryClient.fetchQuery({ queryKey: ['subcategories', c.id], queryFn: () => fetchSubcategories(c.id), staleTime: 5 * 60 * 1000 });
-          const ids = (subs ?? []).map((x) => x.id);
-          if (ids.length) await queryClient.prefetchQuery({ queryKey: ['menu_items_all', c.id], queryFn: () => fetchCategoryItems(ids), staleTime: 5 * 60 * 1000 });
+          const ids = allSections.filter((s) => s.category_id === c.id).map((s) => s.id);
+          if (ids.length) await queryClient.prefetchQuery({ ...menuReadOptions, queryKey: ['menu_items_all', c.id, ids], queryFn: () => fetchCategoryItems(ids), staleTime: 5 * 60 * 1000 });
         } catch { /* best effort: the tab still works, it just loads */ }
       }
     };
     const timer = window.setTimeout(() => void warm(), 600);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [allLoading, category, categories, queryClient]);
+  }, [allLoading, category, categories, allSections, queryClient]);
 
   const comboMap = useComboMap();
 
@@ -975,16 +943,25 @@ const CategoryPage = () => {
     [sections, deferredView, locale, popularIds, cartItems, hasSession, subNameById, t, eagerSectionId, comboMap, priceNow, vera],
   );
 
+  if (category === null) return <NotFound />;
+
   const loadFailed = categoryFailed || subsFailed || itemsFailed;
+  const readError = (categoryFailed && categoryError) || (subsFailed && sectionsError) || itemsError || categoryError || sectionsError;
+  const retryMenu = () => {
+    if (categoryError) void refetchCategories();
+    if (sectionsError) void refetchSections();
+    // The dependent query starts automatically once it has sections.
+    if (itemsError && subIds.length > 0) void refetchItems();
+  };
 
   if (loadFailed) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center" role="alert">
-        <p className="font-serif text-lg font-semibold text-foreground">{t('load_failed')}</p>
+        <div className="font-serif text-lg font-semibold text-foreground"><MenuReadNotice error={readError} /></div>
         <div className="mt-5 flex gap-2">
           <button onClick={goBack} className="px-4 min-h-[44px] rounded-full border border-border text-sm font-sans font-medium">{t('back_to_menu')}</button>
           <button
-            onClick={() => { void refetchCategory(); void refetchItems(); }}
+            onClick={retryMenu}
             className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full bg-primary text-primary-foreground text-sm font-sans font-medium"
           >
             <RefreshCw className="w-4 h-4" aria-hidden />{t('try_again')}
@@ -993,8 +970,6 @@ const CategoryPage = () => {
       </div>
     );
   }
-
-  if (category === null) return <NotFound />;
 
   if (!category) {
     return (
@@ -1186,6 +1161,12 @@ const CategoryPage = () => {
         <div className={vera ? 'h-px bg-border' : 'h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent'} />
       </div>
 
+      {readError && (
+        <div role="alert" className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm">
+          <MenuReadNotice error={readError} cached />
+          <button type="button" onClick={retryMenu} className="ms-auto min-h-[44px] shrink-0 rounded-full border border-border px-3">{t('try_again')}</button>
+        </div>
+      )}
       {dishesLoading ? (
         <div className="px-4 pt-4 space-y-3">
           {[1, 2, 3, 4].map((i) => (

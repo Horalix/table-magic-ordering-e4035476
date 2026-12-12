@@ -21,6 +21,27 @@ staff-facing "how do I do X", see `docs/restaurant-staff-training.md`.
   session replay on error.
 - Without a DSN, monitoring is simply off — nothing breaks.
 
+### Guest menu errors
+
+If a guest sees a menu warning, note its short code and the local time.
+Ask for the code alone. A table link or a screenshot of the address bar
+can include a private QR token.
+
+- `LS` means La Soul and `VI` means Vera Italia. `MENU` means no recognized venue.
+- The middle letter indicates the failed read. `C` is the category list, `S`
+  the sections, `D` the dishes and `Q` a search.
+- A number is the HTTP status reported by the API client. `TIME` means the
+  read took more than ten seconds, `NET` means no usable response status,
+  and `DATA` means the response did not contain a list. None of these codes
+  establishes that a guest's internet connection is down.
+
+For example, `VI-S-500` means Vera Italia's sections returned HTTP 500.
+Compare the time with the API logs for `subcategories`. When browser storage
+is available, the affected tab keeps its most recent visible failure in
+session storage under `menu-last-failure`. The record includes the UTC time,
+duration of the last attempt in milliseconds and whether the warning covered
+cached content. This diagnostic feature sends no reports to a remote service.
+
 ## 3. Uptime monitoring
 
 - Monitor the guest menu URL and the `monri-webhook` function URL, 1–5 min
