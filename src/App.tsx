@@ -14,6 +14,7 @@ import { HOME_VENUE } from "./lib/home-venue";
 import { posterShown } from "./lib/seo/poster";
 import AddressLanguage from "./lib/seo/AddressLanguage";
 import { DEMO_PATHS } from "./demo/brand";
+import { adsEnabledInBuild, adsShownOn, inFrame } from "./lib/horalix-ads";
 
 const VERA_HOME = HOME_VENUE === "veraitalia";
 /** Vera Italia's own site, when its pages are not this site's to show. */
@@ -43,6 +44,7 @@ const ReservationPage = lazy(() => import("./pages/ReservationPage"));
 const PageTransition = lazy(() => import("./components/PageTransition"));
 const TablePresence = lazy(() => import("./components/guest/TablePresence"));
 const FlyToCart = lazy(() => import("./components/guest/FlyToCart"));
+const HoralixAds = lazy(() => import("./components/guest/HoralixAds"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
@@ -159,6 +161,17 @@ const VenueMenu = () => {
   return <NotFound />;
 };
 
+/**
+ * Horalix's pop-up ads, on the guest pages only (src/lib/horalix-ads.ts): the
+ * staff screens and the TV board never download them. Stays mounted from one
+ * guest page to the next, so the wait between ads carries on.
+ */
+const GuestAds = () => {
+  const { pathname } = useLocation();
+  if (!adsEnabledInBuild || inFrame() || !adsShownOn(pathname)) return null;
+  return <Suspense fallback={null}><HoralixAds /></Suspense>;
+};
+
 const VenueCategory = () => {
   const { venue } = useParams<{ venue: string }>();
   return venueBySlug(venue) ? <PageTransition><CategoryPage /></PageTransition> : <NotFound />;
@@ -190,6 +203,7 @@ const App = () => (
               in an active table session. No-op for staff/admin (no sessionId). */}
           <TablePresence />
         </Suspense>
+        <GuestAds />
         {DemoControl && <Suspense fallback={null}><DemoControl /></Suspense>}
         <Suspense fallback={<RouteFallback />}>
           <Routes>
