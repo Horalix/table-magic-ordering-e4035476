@@ -532,11 +532,6 @@ const translations: Record<string, Record<Locale, string>> = {
   'guide_kitchen': { en: 'Kitchen', bs: 'Kuhinja', ar: 'المطبخ' },
   'guide_cash': { en: 'Cash', bs: 'Gotovina', ar: 'نقدًا' },
   'guide_card': { en: 'Card', bs: 'Kartica', ar: 'بطاقة' },
-  // Horalix's pop-up ads (src/components/guest/HoralixAds.tsx).
-  'ad_label': { en: 'Ad', bs: 'Reklama', ar: 'إعلان' },
-  'ad_title': { en: 'Advertisement', bs: 'Reklama', ar: 'إعلان' },
-  'ad_visit': { en: 'Visit {site}', bs: 'Posjetite {site}', ar: 'زوروا {site}' },
-  'ad_close': { en: 'Close ad', bs: 'Zatvori reklamu', ar: 'إغلاق الإعلان' },
 };
 
 /** Read-only view of the table, for the completeness tests. */
