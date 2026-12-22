@@ -1,3 +1,4 @@
+import "./lib/fps-cap"; // installs the global rAF throttle (window.__fpsCap) — must run first
 import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import App from "./App.tsx";
