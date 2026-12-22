@@ -414,7 +414,7 @@ const translations: Record<string, Record<Locale, string>> = {
 
   // ---- Table entry (one venue QR, table typed each visit)
   'table_number_range': { en: 'Please enter a table number between 1 and {max}.', bs: 'Unesite broj stola između 1 i {max}.', ar: 'يرجى إدخال رقم طاولة بين 1 و {max}.' },
-  'change_table': { en: 'Change table', bs: 'Promijeni sto', ar: 'تغيير الطاولة' },
+  'change_table': { en: 'Changee table', bs: 'Promijeni sto', ar: 'تغيير الطاولة' },
   'not_your_table': { en: 'Not at this table?', bs: 'Niste za ovim stolom?', ar: 'لست على هذه الطاولة؟' },
 
   // ---- Allergens (a safety field, never abbreviated)

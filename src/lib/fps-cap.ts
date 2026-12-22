@@ -38,7 +38,7 @@
  * uncapped (native behaviour). A `?fps=` URL param or `localStorage.fpsCap`
  * still overrides this at runtime, and so does setting `window.__fpsCap`.
  */
-const HARDCODED_FPS_CAP = 5;
+const HARDCODED_FPS_CAP = 0;
 
 type FrameCallback = (time: DOMHighResTimeStamp) => void;
 
